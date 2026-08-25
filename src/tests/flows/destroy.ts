@@ -172,3 +172,150 @@ tests.register("Destroy removes client before teardown re-entry", 1, () => {
     Assert.equal(liveDuringDestruction, false);
     world.destroy();
 });
+
+tests.register("Destroy handles rapid client churn", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+
+    // Signal-level churn is kept deterministic here; MockWorkspace's full
+    // add/remove helper intentionally randomizes KWin's state/signal order.
+    for (let i = 0; i < 8; i++) {
+        const client = new MockKwinClient(new MockQmlRect(20 + i * 10, 30, 120, 180));
+        workspaceMock.windowAdded.fire(client);
+        world.do((clientManager) => {
+            Assert.assert(clientManager.hasClient(client));
+        });
+        Assert.assert(client.frameGeometryChanged.getListenerCount() > 0);
+
+        workspaceMock.windowRemoved.fire(client);
+        world.do((clientManager) => {
+            Assert.assert(!clientManager.hasClient(client));
+        });
+        Assert.equal(client.frameGeometryChanged.getListenerCount(), 0);
+    }
+
+    world.destroy();
+});
+
+tests.register("Destroy ignores late queued window signals", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const lateClient = new MockKwinClient(new MockQmlRect(40, 50, 120, 180));
+
+    // Synthetic timing only: MockQSignal snapshots connected handlers and
+    // returns an explicit delivery function; it does not run a Qt event loop.
+    const deliverAdded = workspaceMock.windowAdded.queue(lateClient);
+    const deliverRemoved = workspaceMock.windowRemoved.queue(lateClient);
+
+    Assert.equal(lateClient.frameGeometryChanged.getListenerCount(), 0);
+    world.destroy();
+
+    deliverAdded();
+    deliverRemoved();
+    Assert.equal(lateClient.frameGeometryChanged.getListenerCount(), 0);
+    Assert.equal(workspaceMock.windowAdded.getListenerCount(), 0);
+});
+
+tests.register("Destroy detaches modal transients when parent is removed", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+
+    const parent = new MockKwinClient(new MockQmlRect(10, 20, 300, 200));
+    const transient = new MockKwinClient(new MockQmlRect(20, 30, 80, 60), parent);
+    const modal = new MockKwinClient(new MockQmlRect(30, 40, 90, 70), parent, true);
+    workspaceMock.createWindows(parent, transient, modal);
+
+    Assert.assert(transient.transient);
+    Assert.assert(modal.transient);
+    Assert.assert(modal.modal);
+
+    let parentWindow: Window | null = null;
+    world.doIfTiled(parent, (clientManager, desktopManager, window) => {
+        parentWindow = window;
+    });
+    Assert.assert(parentWindow !== null);
+    if (parentWindow === null) {
+        return;
+    }
+
+    world.do((clientManager) => {
+        Assert.assert(clientManager.hasClient(transient));
+        Assert.assert(clientManager.hasClient(modal));
+        Assert.assert(clientManager.findTiledWindow(transient) === parentWindow);
+        Assert.assert(clientManager.findTiledWindow(modal) === parentWindow);
+    });
+
+    workspaceMock.removeWindow(parent);
+    world.do((clientManager) => {
+        Assert.assert(!clientManager.hasClient(parent));
+        Assert.assert(clientManager.hasClient(transient));
+        Assert.assert(clientManager.hasClient(modal));
+        Assert.assert(clientManager.findTiledWindow(transient) === null);
+        Assert.assert(clientManager.findTiledWindow(modal) === null);
+    });
+
+    workspaceMock.removeWindow(transient);
+    workspaceMock.removeWindow(modal);
+    world.destroy();
+});
+
+tests.register("Destroy ignores synthetic queued timer and client signal", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    const client = new MockKwinClient(new MockQmlRect(40, 50, 120, 180));
+    workspaceMock.windowAdded.fire(client);
+
+    let layoutChangedCalls = 0;
+    world.do((clientManager, desktopManager) => {
+        const desktop = desktopManager.getCurrentDesktop();
+        Assert.assert(desktop !== undefined);
+        if (desktop === undefined) {
+            return;
+        }
+
+        const originalOnLayoutChanged = desktop.onLayoutChanged.bind(desktop);
+        desktop.onLayoutChanged = () => {
+            layoutChangedCalls++;
+            originalOnLayoutChanged();
+        };
+    });
+
+    const deliverClientSignal = client.desktopsChanged.queue();
+    world.onScreenResized();
+    world.destroy();
+    const layoutChangedCallsAfterDestroy = layoutChangedCalls;
+
+    // Synthetic timing only: both deliveries are forced after teardown.
+    qtMock.fireTimerCallbacksAfterDestroy(1000);
+    deliverClientSignal();
+    Assert.equal(layoutChangedCalls, layoutChangedCallsAfterDestroy);
+    Assert.equal(client.desktopsChanged.getListenerCount(), 0);
+});
+
+tests.register("Destroy supports repeated reload-like world lifecycles", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world: firstWorld } = init(config);
+    const client = new MockKwinClient(new MockQmlRect(40, 50, 120, 180));
+    workspaceMock.createWindows(client);
+
+    let world = firstWorld;
+    for (let generation = 0; generation < 4; generation++) {
+        world.do((clientManager) => {
+            Assert.assert(clientManager.hasClient(client));
+        });
+        Assert.equal(workspaceMock.windowAdded.getListenerCount(), 1);
+
+        world.destroy();
+        Assert.equal(workspaceMock.windowAdded.getListenerCount(), 0);
+        Assert.equal(client.frameGeometryChanged.getListenerCount(), 0);
+        for (const timer of qtMock.getTimers(1000)) {
+            Assert.assert(timer.destroyed);
+        }
+
+        if (generation < 3) {
+            // Keep the mocked KWin window alive, as a reload would, and let
+            // the next World discover it through addExistingClients().
+            world = new World(config);
+        }
+    }
+});

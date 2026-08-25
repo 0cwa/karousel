@@ -18,7 +18,6 @@ class MockKwinClient {
     public readonly normalWindow: boolean = true;
     public readonly managed: boolean = true;
     public readonly popupWindow: boolean = false;
-    public readonly modal: boolean = false;
     public readonly pid = 1;
 
     private _maximizedVertically = false;
@@ -52,6 +51,7 @@ class MockKwinClient {
     constructor(
         private _frameGeometry: MockQmlRect = new MockQmlRect(10, 10, 100, 200),
         public readonly transientFor: MockKwinClient|null = null,
+        public readonly modal = false,
     ) {
         this.windowedFrameGeometry = _frameGeometry.clone();
         this.transient = transientFor !== null;
