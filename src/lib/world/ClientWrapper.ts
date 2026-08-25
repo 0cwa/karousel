@@ -2,6 +2,7 @@ class ClientWrapper {
     public readonly stateManager: ClientState.Manager;
     private readonly transients: ClientWrapper[];
     private readonly signalManager: SignalManager;
+    private destroyed = false;
     public preferredWidth: number;
     private maximizedMode: MaximizedMode | undefined;
     private readonly manipulatingGeometry: Doer;
@@ -136,7 +137,9 @@ class ClientWrapper {
 
     private removeTransient(transient: ClientWrapper) {
         const i = this.transients.indexOf(transient);
-        this.transients.splice(i, 1);
+        if (i >= 0) {
+            this.transients.splice(i, 1);
+        }
     }
 
     public ensureTransientsVisible(screenSize: QmlRect) {
@@ -161,11 +164,16 @@ class ClientWrapper {
     }
 
     public destroy(passFocus: FocusPassing.Type) {
-        this.stateManager.destroy(passFocus);
+        if (this.destroyed) {
+            return;
+        }
+
+        this.destroyed = true;
         this.signalManager.destroy();
         if (this.rulesSignalManager !== null) {
             this.rulesSignalManager.destroy();
         }
+        this.stateManager.destroy(passFocus);
         if (this.transientFor !== null) {
             this.transientFor.removeTransient(this);
         }

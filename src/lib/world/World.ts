@@ -1,4 +1,5 @@
 class World {
+    private shuttingDown = false;
     private readonly desktopManager: DesktopManager;
     private readonly clientManager: ClientManager;
     private readonly pinManager: PinManager;
@@ -31,9 +32,20 @@ class World {
         });
 
         this.screenResizedDelayer = new Delayer(1000, () => {
+            if (this.shuttingDown) {
+                return;
+            }
+
             // this delay ensures that docks are taken into account by `Workspace.clientArea`
             for (const desktop of this.desktopManager.getAllDesktops()) {
+                if (this.shuttingDown) {
+                    return;
+                }
                 desktop.onLayoutChanged();
+            }
+
+            if (this.shuttingDown) {
+                return;
             }
             this.update();
         });
@@ -97,6 +109,10 @@ class World {
     }
 
     private update() {
+        if (this.shuttingDown) {
+            return;
+        }
+
         const currentDesktop = this.desktopManager.getCurrentDesktop();
         if (currentDesktop !== undefined) {
             currentDesktop.arrange();
@@ -104,8 +120,19 @@ class World {
     }
 
     public do(f: (clientManager: ClientManager, desktopManager: DesktopManager) => void) {
+        if (this.shuttingDown) {
+            return;
+        }
+
         this.fireDoListeners();
+        if (this.shuttingDown) {
+            return;
+        }
         f(this.clientManager, this.desktopManager);
+
+        if (this.shuttingDown) {
+            return;
+        }
         this.update();
     }
 
@@ -113,7 +140,14 @@ class World {
         kwinClient: KwinClient,
         f: (clientManager: ClientManager, desktopManager: DesktopManager, window: Window, column: Column, grid: Grid) => void,
     ) {
+        if (this.shuttingDown) {
+            return;
+        }
+
         this.fireDoListeners();
+        if (this.shuttingDown) {
+            return;
+        }
         const window = this.clientManager.findTiledWindow(kwinClient);
         if (window === null) {
             return;
@@ -121,6 +155,10 @@ class World {
         const column = window.column;
         const grid = column.grid;
         f(this.clientManager, this.desktopManager, window, column, grid);
+
+        if (this.shuttingDown) {
+            return;
+        }
         this.update();
     }
 
@@ -164,6 +202,12 @@ class World {
     }
 
     public destroy() {
+        if (this.shuttingDown) {
+            return;
+        }
+
+        this.shuttingDown = true;
+        this.screenResizedDelayer.destroy();
         this.workspaceSignalManager.destroy();
         for (const shortcutAction of this.shortcutActions) {
             shortcutAction.destroy();
@@ -173,6 +217,10 @@ class World {
     }
 
     public onScreenResized() {
+        if (this.shuttingDown) {
+            return;
+        }
+
         this.screenResizedDelayer.run();
     }
 }
