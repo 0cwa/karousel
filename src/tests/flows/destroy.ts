@@ -319,3 +319,23 @@ tests.register("Destroy supports repeated reload-like world lifecycles", 1, () =
         }
     }
 });
+
+tests.register("Destroy ignores queued parent geometry with floating transient", 1, () => {
+    const { workspaceMock, world } = init(getDefaultConfig());
+    const parent = new MockKwinClient(new MockQmlRect(10, 20, 300, 200));
+    const child = new MockKwinClient(new MockQmlRect(20, 30, 80, 60), parent);
+    workspaceMock.createWindows(parent, child);
+
+    // Force a stale geometry delta through the actual tiled-parent callback.
+    const oldGeometry = parent.getActualFrameGeometry().clone();
+    oldGeometry.x -= 10;
+    const deliverGeometry = parent.frameGeometryChanged.queue(oldGeometry);
+    world.destroy();
+    const childGeometry = child.getActualFrameGeometry().clone();
+    let changesAfterDestroy = 0;
+    child.frameGeometryChanged.connect(() => changesAfterDestroy++);
+
+    deliverGeometry();
+    Assert.equal(changesAfterDestroy, 0);
+    Assert.equalRects(child.getActualFrameGeometry(), childGeometry);
+});

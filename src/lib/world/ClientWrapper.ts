@@ -65,6 +65,10 @@ class ClientWrapper {
     }
 
     public moveTransients(dx: number, dy: number) {
+        if (this.destroyed) {
+            return;
+        }
+
         for (const transient of this.transients) {
             transient.moveTransient(dx, dy, this.kwinClient.desktops);
         }
