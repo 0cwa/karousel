@@ -41,3 +41,31 @@ tests.register("Multiple display routing, moves, and removal", 1, () => {
 
     world.destroy();
 });
+
+tests.register("Multiple display pin reservation follows the output", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const firstOutput = workspaceMock.activeScreen;
+    const secondOutput: Output = { __brand: "Output" };
+    workspaceMock.screens = [firstOutput, secondOutput];
+    workspaceMock.outputAreas.set(secondOutput, new MockQmlRect(screen.width, 0, screen.width, screen.height));
+    workspaceMock.screensChanged.fire();
+
+    const [firstClient, pinned] = workspaceMock.createClients(2);
+    const secondClient = new MockKwinClient();
+    secondClient.output = secondOutput;
+    workspaceMock.createWindows(secondClient);
+    const secondBeforePin = secondClient.getFrameGeometryCopy();
+
+    const leftHalfWidth = screen.width / 2;
+    pinned.pin(new MockQmlRect(0, 0, leftHalfWidth, screen.height));
+    Assert.assert(firstClient.getActualFrameGeometry().x >= leftHalfWidth);
+    Assert.equalRects(secondClient.getActualFrameGeometry(), secondBeforePin);
+
+    pinned.output = secondOutput;
+    pinned.frameGeometry = new MockQmlRect(screen.width, 0, leftHalfWidth, screen.height);
+    Assert.assert(firstClient.getActualFrameGeometry().x < leftHalfWidth, { message: "the source output should reclaim its pin space" });
+    Assert.assert(secondClient.getActualFrameGeometry().x >= screen.width + leftHalfWidth);
+
+    world.destroy();
+});

@@ -13,11 +13,11 @@ class PinManager {
         this.pinnedClients.delete(kwinClient);
     }
 
-    public getAvailableSpace(kwinDesktop: KwinDesktop, screen: QmlRect) {
-        const baseLot = new PinManager.Lot(screen.y, rectBottom(screen), screen.x, rectRight(screen));
+    public getAvailableSpace(output: Output, kwinDesktop: KwinDesktop, clientArea: QmlRect) {
+        const baseLot = new PinManager.Lot(clientArea.y, rectBottom(clientArea), clientArea.x, rectRight(clientArea));
         let lots = [baseLot];
         for (const client of this.pinnedClients) {
-            if (!Clients.isOnVirtualDesktop(client, kwinDesktop) || client.minimized) {
+            if (client.output !== output || !Clients.isOnVirtualDesktop(client, kwinDesktop) || client.minimized) {
                 continue;
             }
 
