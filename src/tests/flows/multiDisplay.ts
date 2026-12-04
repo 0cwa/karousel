@@ -28,7 +28,14 @@ tests.register("Multiple display routing, moves, and removal", 1, () => {
     Assert.equal(firstClient.output, secondOutput);
 
     // A user drag crossing outputs must move the tiled window into the destination grid.
-    workspaceMock.moveWindowToOutput(secondClient, firstOutput, new MockQmlPoint(-100, 0));
+    secondClient.move = true;
+    secondClient.interactiveMoveResizeStarted.fire();
+    secondClient.output = firstOutput;
+    const dragFrame = new MockQmlRect(-100, firstArea.y + 10, 100, 500);
+    secondClient.frameGeometry = dragFrame;
+    Assert.equalRects(secondClient.getActualFrameGeometry(), dragFrame);
+    secondClient.move = false;
+    secondClient.interactiveMoveResizeFinished.fire();
     Assert.assert(secondClient.getActualFrameGeometry().x < 0);
 
     // Removing an output migrates its tiled clients to a surviving output before its grid is discarded.

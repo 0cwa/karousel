@@ -107,20 +107,9 @@ class MockWorkspace {
     }
 
     public moveWindow(window: MockKwinClient, ...deltas: QmlPoint[]) {
-        this.moveWindowInternal(window, undefined, ...deltas);
-    }
-
-    public moveWindowToOutput(window: MockKwinClient, output: Output, ...deltas: QmlPoint[]) {
-        this.moveWindowInternal(window, output, ...deltas);
-    }
-
-    private moveWindowInternal(window: MockKwinClient, output: Output|undefined, ...deltas: QmlPoint[]) {
         const frame = window.getFrameGeometryCopy();
         window.move = true;
         window.interactiveMoveResizeStarted.fire();
-        if (output !== undefined) {
-            window.output = output;
-        }
 
         for (const delta of deltas) {
             if (delta.x !== 0) {
