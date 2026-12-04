@@ -97,9 +97,8 @@ class World {
     }
 
     private update() {
-        const currentDesktop = this.desktopManager.getCurrentDesktop();
-        if (currentDesktop !== undefined) {
-            currentDesktop.arrange();
+        for (const desktop of this.desktopManager.getAllDesktops()) {
+            desktop.arrange();
         }
     }
 

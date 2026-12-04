@@ -60,7 +60,8 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
 
     manager.connect(Workspace.screensChanged, () => {
         world.do((clientManager, desktopManager) => {
-            desktopManager.selectScreen(Workspace.activeScreen);
+            clientManager.onScreensChanged();
+            desktopManager.updateScreens();
         });
     });
 
@@ -77,6 +78,10 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
     });
 
     manager.connect(Workspace.virtualScreenSizeChanged, () => {
+        world.onScreenResized();
+    });
+
+    manager.connect(Workspace.virtualScreenGeometryChanged, () => {
         world.onScreenResized();
     });
 

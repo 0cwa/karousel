@@ -413,7 +413,10 @@ class Actions {
     };
 
     public readonly screenSwitch = (cm: ClientManager, dm: DesktopManager) => {
-        dm.selectScreen(Workspace.activeScreen);
+        const activeWindow = Workspace.activeWindow;
+        if (activeWindow !== null && activeWindow.output !== Workspace.activeScreen) {
+            cm.moveClientToScreen(activeWindow, Workspace.activeScreen);
+        }
     };
 
     public readonly focus = (columnIndex: number, cm: ClientManager, dm: DesktopManager) => {
