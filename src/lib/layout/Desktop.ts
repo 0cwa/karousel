@@ -23,7 +23,7 @@ class Desktop {
         this.dirtyPins = true;
         this.grid = new Grid(this, layoutConfig, focusPasser);
         this.clientArea = Desktop.getClientArea(this.screen, kwinDesktop);
-        this.tilingArea = Desktop.getTilingArea(this.clientArea, kwinDesktop, pinManager, config);
+        this.tilingArea = this.getTilingArea(this.clientArea);
     }
 
     private updateArea() {
@@ -32,7 +32,7 @@ class Desktop {
             return;
         }
         this.clientArea = newClientArea;
-        this.tilingArea = Desktop.getTilingArea(newClientArea, this.kwinDesktop, this.pinManager, this.config);
+        this.tilingArea = this.getTilingArea(newClientArea);
         this.dirty = true;
         this.dirtyScroll = true;
         this.dirtyPins = false;
@@ -44,12 +44,12 @@ class Desktop {
         return Workspace.clientArea(ClientAreaOption.PlacementArea, screen, kwinDesktop);
     }
 
-    private static getTilingArea(clientArea: QmlRect, kwinDesktop: KwinDesktop, pinManager: PinManager, config: Desktop.Config) {
-        const availableSpace = pinManager.getAvailableSpace(kwinDesktop, clientArea);
-        const top = availableSpace.top + config.marginTop;
-        const bottom = availableSpace.bottom - config.marginBottom;
-        const left = availableSpace.left + config.marginLeft;
-        const right = availableSpace.right - config.marginRight;
+    private getTilingArea(clientArea: QmlRect) {
+        const availableSpace = this.pinManager.getAvailableSpace(this.screen, this.kwinDesktop, clientArea);
+        const top = availableSpace.top + this.config.marginTop;
+        const bottom = availableSpace.bottom - this.config.marginBottom;
+        const left = availableSpace.left + this.config.marginLeft;
+        const right = availableSpace.right - this.config.marginRight;
         return Qt.rect(
             left,
             top,

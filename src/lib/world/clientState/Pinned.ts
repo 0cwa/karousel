@@ -29,6 +29,7 @@ namespace ClientState {
             const manager = new SignalManager();
             let oldActivities = kwinClient.activities;
             let oldDesktops = kwinClient.desktops;
+            let oldOutput = kwinClient.output;
 
             manager.connect(kwinClient.tileChanged, () => {
                 if (kwinClient.tile === null) {
@@ -56,6 +57,16 @@ namespace ClientState {
             manager.connect(kwinClient.minimizedChanged, () => {
                 world.do((clientManager, desktopManager) => {
                     for (const desktop of desktopManager.getDesktopsForClient(kwinClient)) {
+                        desktop.onPinsChanged();
+                    }
+                });
+            });
+
+            manager.connect(kwinClient.outputChanged, () => {
+                const outputs = [oldOutput, kwinClient.output];
+                oldOutput = kwinClient.output;
+                world.do((clientManager, desktopManager) => {
+                    for (const desktop of desktopManager.getDesktops(outputs, kwinClient.activities, kwinClient.desktops)) {
                         desktop.onPinsChanged();
                     }
                 });
