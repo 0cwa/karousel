@@ -57,6 +57,15 @@ namespace ClientState {
                 });
             });
 
+            manager.connect(kwinClient.outputChanged, () => {
+                if (kwinClient.move) {
+                    return;
+                }
+                world.do((clientManager, desktopManager) => {
+                    Tiled.moveWindowToOutput(window, desktopManager);
+                });
+            });
+
             manager.connect(kwinClient.minimizedChanged, () => {
                 console.assert(kwinClient.minimized);
                 world.do((clientManager, desktopManager) => {
@@ -106,9 +115,10 @@ namespace ClientState {
             manager.connect(kwinClient.interactiveMoveResizeFinished, () => {
                 if (moving) {
                     moving = false;
-                    world.do(() => {
+                    world.do((clientManager, desktopManager) => {
+                        Tiled.moveWindowToOutput(window, desktopManager);
                         window.setMoving(false);
-                        window.column.grid.desktop.onLayoutChanged(); // move the dragged window back to its position
+                        window.column.grid.desktop.onLayoutChanged();
                     });
                 }
                 if (resizing) {
@@ -224,6 +234,28 @@ namespace ClientState {
             const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn());
             const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
             window.moveToColumn(newColumn, true, passFocus);
+        }
+
+        private static moveWindowToOutput(window: Window, desktopManager: DesktopManager) {
+            const kwinClient = window.client.kwinClient;
+            const availableScreens = Workspace.screens;
+            if (availableScreens.length === 0) {
+                return;
+            }
+            let output = kwinClient.output;
+            if (!availableScreens.includes(output)) {
+                output = availableScreens.includes(Workspace.activeScreen) ? Workspace.activeScreen : availableScreens[0];
+                Workspace.sendClientToScreen(kwinClient, output);
+            }
+            const desktop = kwinClient.activities.length === 1 && kwinClient.desktops.length === 1 ?
+                desktopManager.getDesktop(output, kwinClient.activities[0], kwinClient.desktops[0]) :
+                undefined;
+            if (desktop === undefined || desktop.grid === window.column.grid) {
+                return;
+            }
+            const column = new Column(desktop.grid, desktop.grid.getLastFocusedColumn() ?? desktop.grid.getLastColumn());
+            const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
+            window.moveToColumn(column, true, passFocus);
         }
 
         private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {

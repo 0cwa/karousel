@@ -8,6 +8,8 @@ class MockWorkspace {
     ];
     public currentActivity = this.activities[0];
     public activeScreen: Output = { __brand: "Output" };
+    public screens: Output[] = [this.activeScreen];
+    public readonly outputAreas = new Map<Output, MockQmlRect>([[this.activeScreen, screen]]);
     public readonly windows: MockKwinClient[] = [];
     public cursorPos = new MockQmlPoint(0, 0);
 
@@ -23,9 +25,18 @@ class MockWorkspace {
     public readonly desktopsChanged = new MockQSignal<[]>();
     public readonly currentActivityChanged = new MockQSignal<[]>();
     public readonly virtualScreenSizeChanged = new MockQSignal<[]>();
+    public readonly virtualScreenGeometryChanged = new MockQSignal<[]>();
 
     public clientArea(option: ClientAreaOption, output: Output, kwinDesktop: KwinDesktop) {
-        return screen;
+        return this.outputAreas.get(output) ?? screen;
+    }
+
+    public currentDesktopForScreen(output: Output) {
+        return this.currentDesktop;
+    }
+
+    public sendClientToScreen(kwinClient: KwinClient, output: Output) {
+        (kwinClient as MockKwinClient).output = output;
     }
 
     public raiseWindow(kwinClient: KwinClient) {}
@@ -69,9 +80,20 @@ class MockWorkspace {
     }
 
     public moveWindow(window: MockKwinClient, ...deltas: QmlPoint[]) {
+        this.moveWindowInternal(window, undefined, ...deltas);
+    }
+
+    public moveWindowToOutput(window: MockKwinClient, output: Output, ...deltas: QmlPoint[]) {
+        this.moveWindowInternal(window, output, ...deltas);
+    }
+
+    private moveWindowInternal(window: MockKwinClient, output: Output|undefined, ...deltas: QmlPoint[]) {
         const frame = window.getFrameGeometryCopy();
         window.move = true;
         window.interactiveMoveResizeStarted.fire();
+        if (output !== undefined) {
+            window.output = output;
+        }
 
         for (const delta of deltas) {
             if (delta.x !== 0) {

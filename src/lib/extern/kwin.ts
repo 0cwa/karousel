@@ -12,6 +12,7 @@ interface Workspace {
     readonly currentDesktop: KwinDesktop;
     readonly currentActivity: string;
     readonly activeScreen: Output;
+    readonly screens: Output[];
     readonly windows: KwinClient[];
     readonly cursorPos: Readonly<QmlPoint>;
 
@@ -26,9 +27,12 @@ interface Workspace {
     readonly desktopsChanged: QSignal<[]>;
     readonly currentActivityChanged: QSignal<[]>;
     readonly virtualScreenSizeChanged: QSignal<[]>;
+    readonly virtualScreenGeometryChanged: QSignal<[]>;
 
     clientArea(option: ClientAreaOption, output: Output, kwinDesktop: KwinDesktop): QmlRect;
+    currentDesktopForScreen(output: Output): KwinDesktop;
     raiseWindow(kwinClient: KwinClient): void;
+    sendClientToScreen(kwinClient: KwinClient, output: Output): void;
 }
 
 const enum ClientAreaOption {
@@ -94,6 +98,7 @@ interface KwinClient {
     readonly maximizedAboutToChange: QSignal<[MaximizedMode]>;
     readonly captionChanged: QSignal<[]>;
     readonly tileChanged: QSignal<[]>;
+    readonly outputChanged: QSignal<[]>;
     readonly interactiveMoveResizeStarted: QSignal<[]>;
     readonly interactiveMoveResizeFinished: QSignal<[]>;
     readonly frameGeometryChanged: QSignal<[oldGeometry: QmlRect]>;
