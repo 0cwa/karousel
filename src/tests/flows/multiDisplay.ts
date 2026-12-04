@@ -148,6 +148,7 @@ tests.register("Multiple display scrolling keeps overflow on its output", 1, () 
 
     const clients = workspaceMock.createClientsWithWidths(700, 700, 700, 700, 700);
     const focused = workspaceMock.activeWindow;
+    workspaceMock.currentDesktopForScreen = undefined; // Older KWin versions share the desktop across outputs.
     qtMock.fireShortcut("karousel-grid-scroll-end");
 
     for (const client of clients) {
@@ -177,7 +178,7 @@ tests.register("Screen switch uses the output under the cursor", 1, () => {
     qtMock.fireShortcut("karousel-screen-switch");
     Assert.equal(client.output, secondOutput, { message: "screen switch must target the cursor output, not activeScreen" });
 
-    workspaceMock.cursorPos = new MockQmlPoint(screen.width * 3, screen.height * 3);
+    workspaceMock.cursorPos = new MockQmlPoint(-10, -10);
     qtMock.fireShortcut("karousel-screen-switch");
     Assert.equal(client.output, secondOutput, { message: "screen switch must do nothing when the cursor is outside every output" });
 

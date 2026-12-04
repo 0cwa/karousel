@@ -414,8 +414,14 @@ class Actions {
 
     public readonly screenSwitch = (cm: ClientManager, dm: DesktopManager) => {
         const activeWindow = Workspace.activeWindow;
-        const output = Workspace.screenAt(Workspace.cursorPos);
-        if (activeWindow !== null && output !== null && activeWindow.output !== output) {
+        const cursor = Workspace.cursorPos;
+        const output = Workspace.screenAt(cursor);
+        if (activeWindow === null || output === null || activeWindow.output === output) {
+            return;
+        }
+        // KWin returns the nearest output for positions outside every display.
+        const area = Workspace.clientArea(ClientAreaOption.ScreenArea, output, Workspace.currentDesktop);
+        if (cursor.x >= area.x && cursor.x < rectRight(area) && cursor.y >= area.y && cursor.y < rectBottom(area)) {
             cm.moveClientToScreen(activeWindow, output);
         }
     };

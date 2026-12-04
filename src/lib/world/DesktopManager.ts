@@ -38,7 +38,8 @@ class DesktopManager {
 
     public getCurrentDesktop() {
         const output = Workspace.activeWindow?.output ?? Workspace.activeScreen;
-        return this.getDesktop(output, Workspace.currentActivity, Workspace.currentDesktopForScreen(output));
+        const desktop = Workspace.currentDesktopForScreen?.(output) ?? Workspace.currentDesktop;
+        return this.getDesktop(output, Workspace.currentActivity, desktop);
     }
 
     public getDesktopInCurrentActivity(kwinDesktop: KwinDesktop) {

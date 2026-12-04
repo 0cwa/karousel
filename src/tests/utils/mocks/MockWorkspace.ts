@@ -33,10 +33,19 @@ class MockWorkspace {
     }
 
     public screenAt(pos: QmlPoint) {
-        return this.screens.find(output => {
+        let closest: Output | null = null;
+        let minDistance = Infinity;
+        for (const output of this.screens) {
             const area = this.outputAreas.get(output) ?? screen;
-            return pos.x >= area.x && pos.x < rectRight(area) && pos.y >= area.y && pos.y < rectBottom(area);
-        }) ?? null;
+            const dx = pos.x - clamp(pos.x, area.x, rectRight(area) - 1);
+            const dy = pos.y - clamp(pos.y, area.y, rectBottom(area) - 1);
+            const distance = dx * dx + dy * dy;
+            if (distance < minDistance) {
+                closest = output;
+                minDistance = distance;
+            }
+        }
+        return closest;
     }
 
     public updateOutputFromFrameGeometry(client: MockKwinClient) {
@@ -51,9 +60,7 @@ class MockWorkspace {
         }
     }
 
-    public currentDesktopForScreen(output: Output) {
-        return this.currentDesktop;
-    }
+    public currentDesktopForScreen?: (output: Output) => KwinDesktop = () => this.currentDesktop;
 
     public sendClientToScreen(kwinClient: KwinClient, output: Output) {
         (kwinClient as MockKwinClient).output = output;
