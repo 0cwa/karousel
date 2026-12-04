@@ -69,3 +69,66 @@ tests.register("Multiple display pin reservation follows the output", 1, () => {
 
     world.destroy();
 });
+
+tests.register("Multiple display removal respects KWin's surviving output", 1, () => {
+    const config = getDefaultConfig();
+    config.untileOnDrag = false;
+    const { workspaceMock, world } = init(config);
+    const activeOutput = workspaceMock.activeScreen;
+    const removedOutput: Output = { __brand: "Output" };
+    const chosenOutput: Output = { __brand: "Output" };
+    const chosenOutputX = 2 * screen.width;
+    workspaceMock.screens = [activeOutput, removedOutput, chosenOutput];
+    workspaceMock.outputAreas.set(removedOutput, new MockQmlRect(screen.width, 0, screen.width, screen.height));
+    workspaceMock.outputAreas.set(chosenOutput, new MockQmlRect(chosenOutputX, 0, screen.width, screen.height));
+    workspaceMock.screensChanged.fire();
+
+    const client = new MockKwinClient();
+    client.output = removedOutput;
+    workspaceMock.createWindows(client);
+    client.move = true;
+    client.interactiveMoveResizeStarted.fire();
+    workspaceMock.screens = [activeOutput, chosenOutput];
+    client.output = chosenOutput;
+    workspaceMock.screensChanged.fire();
+    client.move = false;
+    client.interactiveMoveResizeFinished.fire();
+
+    Assert.equal(client.output, chosenOutput);
+    Assert.assert(client.getActualFrameGeometry().x >= chosenOutputX);
+    world.destroy();
+});
+
+tests.register("Multiple display output events defer placement until KWin finishes", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    qtMock.deferCalls = true;
+    const firstOutput = workspaceMock.activeScreen;
+    const secondOutput: Output = { __brand: "Output" };
+    workspaceMock.screens = [firstOutput, secondOutput];
+    workspaceMock.outputAreas.set(secondOutput, new MockQmlRect(screen.width, 0, screen.width, screen.height));
+    workspaceMock.screensChanged.fire();
+
+    const [first, second] = workspaceMock.createClients(2);
+    const firstFrame = first.getFrameGeometryCopy();
+    const secondFrame = second.getFrameGeometryCopy();
+    first.output = secondOutput;
+    Assert.equalRects(first.getActualFrameGeometry(), firstFrame);
+    Assert.equalRects(second.getActualFrameGeometry(), secondFrame);
+
+    second.output = secondOutput;
+    workspaceMock.screensChanged.fire();
+    Assert.assert(first.getActualFrameGeometry().x >= screen.width);
+    Assert.assert(second.getActualFrameGeometry().x >= screen.width);
+    qtMock.runDeferredCalls();
+
+    // A native move can change output without a topology event.
+    first.output = firstOutput;
+    qtMock.runDeferredCalls();
+    Assert.assert(first.getActualFrameGeometry().x < screen.width);
+    Assert.equal(workspaceMock.activeWindow, second);
+
+    first.output = secondOutput;
+    world.destroy();
+    qtMock.runDeferredCalls();
+});
