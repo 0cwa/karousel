@@ -60,7 +60,7 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
 
     manager.connect(Workspace.screensChanged, () => {
         world.do((clientManager, desktopManager) => {
-            clientManager.onScreensChanged();
+            clientManager.updateTiledOutputs();
             desktopManager.updateScreens();
         });
     });

@@ -196,33 +196,15 @@ class ClientManager {
         }
     }
 
-    public onScreensChanged() {
+    public updateTiledOutputs() {
         const availableScreens = Workspace.screens;
-        if (availableScreens.length === 0) {
-            return;
-        }
         for (const client of this.clientMap.values()) {
             const state = client.stateManager.getState();
             if (!(state instanceof ClientState.Tiled)) {
                 continue;
             }
-            const previousOutput = state.window.column.grid.desktop.screen;
-            const removedOutput = !availableScreens.includes(previousOutput);
-            let output = removedOutput ?
-                (availableScreens.includes(Workspace.activeScreen) ? Workspace.activeScreen : availableScreens[0]) :
-                client.kwinClient.output;
-            if (removedOutput || !availableScreens.includes(output)) {
-                output = removedOutput ? output : availableScreens[0];
-                Workspace.sendClientToScreen(client.kwinClient, output);
-            }
-            const desktop = this.desktopManager.getDesktop(
-                output,
-                client.kwinClient.activities[0] ?? Workspace.currentActivity,
-                client.kwinClient.desktops[0] ?? Workspace.currentDesktop,
-            );
-            if (desktop !== undefined && state.window.column.grid !== desktop.grid) {
-                const column = new Column(desktop.grid, desktop.grid.getLastFocusedColumn() ?? desktop.grid.getLastColumn());
-                state.window.moveToColumn(column, true, state.window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None);
+            if (!client.kwinClient.move || !availableScreens.includes(state.window.column.grid.desktop.screen)) {
+                ClientState.Tiled.moveWindowToOutput(state.window, this.desktopManager);
             }
         }
     }
@@ -230,19 +212,9 @@ class ClientManager {
     public moveClientToScreen(kwinClient: KwinClient, output: Output) {
         Workspace.sendClientToScreen(kwinClient, output);
         const window = this.findTiledWindow(kwinClient);
-        if (window === null) {
-            return;
+        if (window !== null) {
+            ClientState.Tiled.moveWindowToOutput(window, this.desktopManager);
         }
-        const desktop = this.desktopManager.getDesktop(
-            output,
-            kwinClient.activities[0] ?? Workspace.currentActivity,
-            kwinClient.desktops[0] ?? Workspace.currentDesktop,
-        );
-        if (desktop === undefined || window.column.grid === desktop.grid) {
-            return;
-        }
-        const column = new Column(desktop.grid, desktop.grid.getLastFocusedColumn() ?? desktop.grid.getLastColumn());
-        window.moveToColumn(column, true, window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None);
     }
 
     public findTiledWindow(kwinClient: KwinClient) {

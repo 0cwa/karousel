@@ -6,6 +6,13 @@ class World {
     private readonly shortcutActions: ShortcutAction[];
     private readonly screenResizedDelayer: Delayer;
     private readonly doListeners: (() => void)[] = [];
+    private destroyed = false;
+
+    private readonly updateTiledOutputs = () => {
+        if (!this.destroyed) {
+            this.do(clientManager => clientManager.updateTiledOutputs());
+        }
+    };
 
     constructor(config: Config) {
         const focusPasser = new FocusPassing.Passer();
@@ -163,6 +170,7 @@ class World {
     }
 
     public destroy() {
+        this.destroyed = true;
         this.workspaceSignalManager.destroy();
         for (const shortcutAction of this.shortcutActions) {
             shortcutAction.destroy();
@@ -173,5 +181,10 @@ class World {
 
     public onScreenResized() {
         this.screenResizedDelayer.run();
+    }
+
+    public onTiledOutputChanged() {
+        // KWin emits per-window output changes while it is still reassigning windows.
+        Qt.callLater(this.updateTiledOutputs);
     }
 }

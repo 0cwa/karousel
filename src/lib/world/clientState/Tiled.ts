@@ -60,9 +60,7 @@ namespace ClientState {
                 if (kwinClient.move) {
                     return;
                 }
-                world.do((clientManager, desktopManager) => {
-                    Tiled.moveWindowToOutput(window, desktopManager);
-                });
+                world.onTiledOutputChanged();
             });
 
             manager.connect(kwinClient.minimizedChanged, () => {
@@ -231,7 +229,7 @@ namespace ClientState {
             window.moveToColumn(newColumn, true, passFocus);
         }
 
-        private static moveWindowToOutput(window: Window, desktopManager: DesktopManager) {
+        public static moveWindowToOutput(window: Window, desktopManager: DesktopManager) {
             const kwinClient = window.client.kwinClient;
             const availableScreens = Workspace.screens;
             if (availableScreens.length === 0) {
@@ -249,8 +247,7 @@ namespace ClientState {
                 return;
             }
             const column = new Column(desktop.grid, desktop.grid.getLastFocusedColumn() ?? desktop.grid.getLastColumn());
-            const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
-            window.moveToColumn(column, true, passFocus);
+            window.moveToColumn(column, true, FocusPassing.Type.None);
         }
 
         private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {
