@@ -132,3 +132,54 @@ tests.register("Multiple display output events defer placement until KWin finish
     world.destroy();
     qtMock.runDeferredCalls();
 });
+
+tests.register("Multiple display scrolling keeps overflow on its output", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    const firstOutput = workspaceMock.activeScreen;
+    const secondOutput: Output = { __brand: "Output" };
+    const firstArea = new MockQmlRect(100, -100, screen.width, screen.height);
+    const secondArea = new MockQmlRect(100 + screen.width, 200, screen.width, screen.height);
+    workspaceMock.screens = [firstOutput, secondOutput];
+    workspaceMock.outputAreas.set(firstOutput, firstArea);
+    workspaceMock.outputAreas.set(secondOutput, secondArea);
+    workspaceMock.inferOutputFromFrameGeometry = true;
+    workspaceMock.screensChanged.fire();
+
+    const clients = workspaceMock.createClientsWithWidths(700, 700, 700, 700, 700);
+    const focused = workspaceMock.activeWindow;
+    qtMock.fireShortcut("karousel-grid-scroll-end");
+
+    for (const client of clients) {
+        const frame = client.getActualFrameGeometry();
+        Assert.equal(client.output, firstOutput, { message: "overflow positioning must not migrate a client to the adjacent output" });
+        Assert.assert(frame.x >= firstArea.x && rectRight(frame) <= rectRight(firstArea), { message: "frames must stay inside their owning physical output" });
+        Assert.assert(frame.y >= firstArea.y && rectBottom(frame) <= rectBottom(firstArea), { message: "frames must stay inside their owning physical output" });
+    }
+    Assert.equal(workspaceMock.activeWindow, focused, { message: "scrolling the grid must preserve focus" });
+
+    world.destroy();
+});
+
+tests.register("Screen switch uses the output under the cursor", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    const firstOutput = workspaceMock.activeScreen;
+    const secondOutput: Output = { __brand: "Output" };
+    workspaceMock.screens = [firstOutput, secondOutput];
+    workspaceMock.outputAreas.set(firstOutput, new MockQmlRect(0, 0, screen.width, screen.height));
+    workspaceMock.outputAreas.set(secondOutput, new MockQmlRect(screen.width, 0, screen.width, screen.height));
+    workspaceMock.screensChanged.fire();
+    const [client] = workspaceMock.createClients(1);
+    workspaceMock.cursorPos = new MockQmlPoint(screen.width + 10, 10);
+    workspaceMock.activeScreen = firstOutput;
+
+    qtMock.fireShortcut("karousel-screen-switch");
+    Assert.equal(client.output, secondOutput, { message: "screen switch must target the cursor output, not activeScreen" });
+
+    workspaceMock.cursorPos = new MockQmlPoint(screen.width * 3, screen.height * 3);
+    qtMock.fireShortcut("karousel-screen-switch");
+    Assert.equal(client.output, secondOutput, { message: "screen switch must do nothing when the cursor is outside every output" });
+
+    world.destroy();
+});

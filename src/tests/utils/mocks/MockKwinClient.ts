@@ -197,6 +197,7 @@ class MockKwinClient {
         if (this.windowed) {
             this.windowedFrameGeometry = this._frameGeometry.clone();
         }
+        (Workspace as unknown as MockWorkspace).updateOutputFromFrameGeometry(this);
         if (!rectEquals(frameGeometry, oldFrameGeometry)) {
             this.frameGeometryChanged.fire(oldFrameGeometry);
         }

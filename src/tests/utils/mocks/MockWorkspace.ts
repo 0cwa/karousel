@@ -10,6 +10,7 @@ class MockWorkspace {
     public activeScreen: Output = { __brand: "Output" };
     public screens: Output[] = [this.activeScreen];
     public readonly outputAreas = new Map<Output, MockQmlRect>([[this.activeScreen, screen]]);
+    public inferOutputFromFrameGeometry = false;
     public readonly windows: MockKwinClient[] = [];
     public cursorPos = new MockQmlPoint(0, 0);
 
@@ -29,6 +30,25 @@ class MockWorkspace {
 
     public clientArea(option: ClientAreaOption, output: Output, kwinDesktop: KwinDesktop) {
         return this.outputAreas.get(output) ?? screen;
+    }
+
+    public screenAt(pos: QmlPoint) {
+        return this.screens.find(output => {
+            const area = this.outputAreas.get(output) ?? screen;
+            return pos.x >= area.x && pos.x < rectRight(area) && pos.y >= area.y && pos.y < rectBottom(area);
+        }) ?? null;
+    }
+
+    public updateOutputFromFrameGeometry(client: MockKwinClient) {
+        if (!this.inferOutputFromFrameGeometry) {
+            return;
+        }
+        const frame = client.getActualFrameGeometry();
+        const center = new MockQmlPoint(frame.x + frame.width / 2, frame.y + frame.height / 2);
+        const output = this.screenAt(center);
+        if (output !== null) {
+            client.output = output;
+        }
     }
 
     public currentDesktopForScreen(output: Output) {

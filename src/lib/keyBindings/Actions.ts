@@ -414,8 +414,9 @@ class Actions {
 
     public readonly screenSwitch = (cm: ClientManager, dm: DesktopManager) => {
         const activeWindow = Workspace.activeWindow;
-        if (activeWindow !== null && activeWindow.output !== Workspace.activeScreen) {
-            cm.moveClientToScreen(activeWindow, Workspace.activeScreen);
+        const output = Workspace.screenAt(Workspace.cursorPos);
+        if (activeWindow !== null && output !== null && activeWindow.output !== output) {
+            cm.moveClientToScreen(activeWindow, output);
         }
     };
 

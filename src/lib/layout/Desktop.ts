@@ -44,6 +44,10 @@ class Desktop {
         return Workspace.clientArea(ClientAreaOption.PlacementArea, screen, kwinDesktop);
     }
 
+    public getPhysicalArea() {
+        return Workspace.clientArea(ClientAreaOption.ScreenArea, this.screen, this.kwinDesktop);
+    }
+
     private getTilingArea(clientArea: QmlRect) {
         const availableSpace = this.pinManager.getAvailableSpace(this.screen, this.kwinDesktop, clientArea);
         const top = availableSpace.top + this.config.marginTop;
