@@ -30,6 +30,7 @@ interface Workspace {
     readonly virtualScreenGeometryChanged: QSignal<[]>;
 
     clientArea(option: ClientAreaOption, output: Output, kwinDesktop: KwinDesktop): QmlRect;
+    screenAt(pos: QmlPoint): Output | null;
     currentDesktopForScreen(output: Output): KwinDesktop;
     raiseWindow(kwinClient: KwinClient): void;
     sendClientToScreen(kwinClient: KwinClient, output: Output): void;
