@@ -167,7 +167,7 @@ tests.register("Destroy removes client before teardown re-entry", 1, () => {
         });
     });
 
-    workspaceMock.removeWindow(client);
+    workspaceMock.windowRemoved.fire(client);
     Assert.assert(liveDuringDestruction !== undefined);
     Assert.equal(liveDuringDestruction, false);
     world.destroy();
@@ -308,7 +308,7 @@ tests.register("Destroy supports repeated reload-like world lifecycles", 1, () =
         world.destroy();
         Assert.equal(workspaceMock.windowAdded.getListenerCount(), 0);
         Assert.equal(client.frameGeometryChanged.getListenerCount(), 0);
-        for (const timer of qtMock.getTimers(1000)) {
+        for (const timer of qtMock.getTimers()) {
             Assert.assert(timer.destroyed);
         }
 
@@ -338,4 +338,35 @@ tests.register("Destroy ignores queued parent geometry with floating transient",
     deliverGeometry();
     Assert.equal(changesAfterDestroy, 0);
     Assert.equalRects(child.getActualFrameGeometry(), childGeometry);
+});
+
+tests.register("Destroy cancels grouped signal timer", 1, () => {
+    const { qtMock, workspaceMock, world } = init(getDefaultConfig());
+    const [survivor, client] = workspaceMock.createClientsWithWidths(100, 100);
+
+    const groupTimers = qtMock.getTimers(50);
+    Assert.assert(groupTimers.length >= 1);
+
+    // Queue a pending signal-group event without immediately firing its timer.
+    mockQmlTimerEnabled = false;
+    try {
+        workspaceMock.windowRemoved.fire(client);
+    } finally {
+        mockQmlTimerEnabled = true;
+    }
+
+    world.destroy();
+    for (const timer of groupTimers) {
+        Assert.assert(timer.destroyed);
+    }
+
+    let activationsAfterDestroy = 0;
+    workspaceMock.windowActivated.connect(() => activationsAfterDestroy++);
+    workspaceMock.activeWindow = null;
+    activationsAfterDestroy = 0;
+
+    // Synthetic late timer delivery after teardown must not run the grouped handler.
+    qtMock.fireTimerCallbacksAfterDestroy(50);
+    Assert.equal(activationsAfterDestroy, 0);
+    Assert.assert(workspaceMock.activeWindow !== survivor);
 });

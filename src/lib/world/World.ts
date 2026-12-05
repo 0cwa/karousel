@@ -3,7 +3,7 @@ class World {
     private readonly desktopManager: DesktopManager;
     private readonly clientManager: ClientManager;
     private readonly pinManager: PinManager;
-    private readonly workspaceSignalManager: SignalManager;
+    private readonly workspaceSignalManager: { destroy(): void };
     private readonly shortcutActions: ShortcutAction[];
     private readonly screenResizedDelayer: Delayer;
     private readonly doListeners: (() => void)[] = [];
@@ -209,6 +209,7 @@ class World {
         this.shuttingDown = true;
         this.screenResizedDelayer.destroy();
         this.workspaceSignalManager.destroy();
+        this.doListeners.length = 0;
         for (const shortcutAction of this.shortcutActions) {
             shortcutAction.destroy();
         }

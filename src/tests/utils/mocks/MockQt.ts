@@ -27,8 +27,8 @@ class MockQt {
         }
     }
 
-    public getTimers(interval: number) {
-        return this.timers.filter(timer => timer.interval === interval);
+    public getTimers(interval?: number) {
+        return interval === undefined ? this.timers.slice() : this.timers.filter(timer => timer.interval === interval);
     }
 
     public fireTimerCallbacksAfterDestroy(interval: number) {
