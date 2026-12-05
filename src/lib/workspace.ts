@@ -80,5 +80,10 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
         world.onScreenResized();
     });
 
-    return manager;
+    return {
+        destroy() {
+            removedActivatedSignalGroup.destroy();
+            manager.destroy();
+        },
+    };
 }
