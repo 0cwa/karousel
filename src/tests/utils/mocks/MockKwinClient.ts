@@ -12,7 +12,7 @@ class MockKwinClient {
     public resize = false;
     public readonly fullScreenable: boolean = true;
     public readonly maximizable: boolean = true;
-    public readonly output: Output = { __brand: "Output" };
+    private _output: Output = Workspace.activeScreen;
     public resourceClass = "app";
     public readonly dock: boolean = false;
     public readonly normalWindow: boolean = true;
@@ -40,6 +40,7 @@ class MockKwinClient {
     public readonly maximizedAboutToChange = new MockQSignal<[MaximizedMode]>();
     public readonly captionChanged = new MockQSignal<[]>();
     public readonly tileChanged = new MockQSignal<[]>();
+    public readonly outputChanged = new MockQSignal<[]>();
     public readonly interactiveMoveResizeStarted = new MockQSignal<[]>();
     public readonly interactiveMoveResizeFinished = new MockQSignal<[]>();
     public readonly frameGeometryChanged = new MockQSignal<[oldGeometry: QmlRect]>();
@@ -196,6 +197,7 @@ class MockKwinClient {
         if (this.windowed) {
             this.windowedFrameGeometry = this._frameGeometry.clone();
         }
+        (Workspace as unknown as MockWorkspace).updateOutputFromFrameGeometry(this);
         if (!rectEquals(frameGeometry, oldFrameGeometry)) {
             this.frameGeometryChanged.fire(oldFrameGeometry);
         }
@@ -264,6 +266,18 @@ class MockKwinClient {
         this._desktops = [desktop];
         this.desktopsChanged.fire();
         workspaceMock.currentDesktop = desktop;
+    }
+
+    public get output() {
+        return this._output;
+    }
+
+    public set output(output: Output) {
+        if (this._output === output) {
+            return;
+        }
+        this._output = output;
+        this.outputChanged.fire();
     }
 
     public get tile() {

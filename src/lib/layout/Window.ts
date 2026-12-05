@@ -33,8 +33,8 @@ class Window {
     }
 
     public arrange(x: number, y: number, width: number, height: number) {
-        if (this.skipArrange) {
-            // window is maximized, fullscreen, or being manually resized, prevent fighting with the user
+        if (this.skipArrange || this.client.kwinClient.move) {
+            // Let KWin control fullscreen, maximized and interactively moved windows.
             return;
         }
 

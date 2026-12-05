@@ -413,7 +413,17 @@ class Actions {
     };
 
     public readonly screenSwitch = (cm: ClientManager, dm: DesktopManager) => {
-        dm.selectScreen(Workspace.activeScreen);
+        const activeWindow = Workspace.activeWindow;
+        const cursor = Workspace.cursorPos;
+        const output = Workspace.screenAt(cursor);
+        if (activeWindow === null || output === null || activeWindow.output === output) {
+            return;
+        }
+        // KWin returns the nearest output for positions outside every display.
+        const area = Workspace.clientArea(ClientAreaOption.ScreenArea, output, Workspace.currentDesktop);
+        if (cursor.x >= area.x && cursor.x < rectRight(area) && cursor.y >= area.y && cursor.y < rectBottom(area)) {
+            cm.moveClientToScreen(activeWindow, output);
+        }
     };
 
     public readonly focus = (columnIndex: number, cm: ClientManager, dm: DesktopManager) => {

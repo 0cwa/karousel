@@ -29,6 +29,7 @@ namespace ClientState {
             const manager = new SignalManager();
             let oldActivities = kwinClient.activities;
             let oldDesktops = kwinClient.desktops;
+            let oldOutput = kwinClient.output;
 
             manager.connect(kwinClient.tileChanged, () => {
                 if (kwinClient.tile === null) {
@@ -61,12 +62,22 @@ namespace ClientState {
                 });
             });
 
+            manager.connect(kwinClient.outputChanged, () => {
+                const outputs = [oldOutput, kwinClient.output];
+                oldOutput = kwinClient.output;
+                world.do((clientManager, desktopManager) => {
+                    for (const desktop of desktopManager.getDesktops(outputs, kwinClient.activities, kwinClient.desktops)) {
+                        desktop.onPinsChanged();
+                    }
+                });
+            });
+
             manager.connect(kwinClient.desktopsChanged, () => {
                 const changedDesktops = oldDesktops.length === 0 || kwinClient.desktops.length === 0 ?
                     [] :
                     union(oldDesktops, kwinClient.desktops);
                 world.do((clientManager, desktopManager) => {
-                    for (const desktop of desktopManager.getDesktops(kwinClient.activities, changedDesktops)) {
+                    for (const desktop of desktopManager.getDesktops([kwinClient.output], kwinClient.activities, changedDesktops)) {
                         desktop.onPinsChanged();
                     }
                 });
@@ -78,7 +89,7 @@ namespace ClientState {
                     [] :
                     union(oldActivities, kwinClient.activities);
                 world.do((clientManager, desktopManager) => {
-                    for (const desktop of desktopManager.getDesktops(changedActivities, kwinClient.desktops)) {
+                    for (const desktop of desktopManager.getDesktops([kwinClient.output], changedActivities, kwinClient.desktops)) {
                         desktop.onPinsChanged();
                     }
                 });
