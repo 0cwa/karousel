@@ -39,6 +39,13 @@ function rectContainsPoint(rect: QmlRect, point: QmlPoint) {
         rectBottom(rect) >= point.y;
 }
 
+function rectsOverlap(a: QmlRect, b: QmlRect) {
+    return a.x < rectRight(b) &&
+        rectRight(a) > b.x &&
+        a.y < rectBottom(b) &&
+        rectBottom(a) > b.y;
+}
+
 function roundQtRect(rect: QmlRect) {
     return Qt.rect(
         rect.x.round(),

@@ -25,7 +25,12 @@ namespace ClientState {
             window.setMoving(false);
             window.destroy(passFocus);
 
-            Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, grid.desktop.clientArea);
+            const restoreArea = Workspace.clientArea(
+                ClientAreaOption.PlacementArea,
+                client.kwinClient.output,
+                Clients.getKwinDesktopApprox(client.kwinClient),
+            );
+            Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, restoreArea);
         }
 
         private static initSignalManager(world: World, window: Window, config: LayoutConfig) {
@@ -57,8 +62,13 @@ namespace ClientState {
                 });
             });
 
+            let moving = false;
+            let resizing = false;
+            let resizeStartWidth = 0;
+            let resizeNeighbor: { column: Column, startWidth: number } | undefined;
+
             manager.connect(kwinClient.outputChanged, () => {
-                if (kwinClient.move) {
+                if (moving || kwinClient.move) {
                     return;
                 }
                 world.onTiledOutputChanged();
@@ -72,15 +82,14 @@ namespace ClientState {
             });
 
             manager.connect(kwinClient.maximizedAboutToChange, (maximizedMode: MaximizedMode) => {
-                world.do(() => {
+                world.do((clientManager, desktopManager) => {
+                    if (!moving && !kwinClient.move) {
+                        Tiled.moveWindowToOutput(window, desktopManager);
+                    }
                     window.onMaximizedChanged(maximizedMode);
                 });
             });
 
-            let moving = false;
-            let resizing = false;
-            let resizeStartWidth = 0;
-            let resizeNeighbor: { column: Column, startWidth: number } | undefined;
             manager.connect(kwinClient.interactiveMoveResizeStarted, () => {
                 if (kwinClient.move) {
                     if (config.untileOnDrag) {
@@ -114,7 +123,7 @@ namespace ClientState {
                 if (moving) {
                     moving = false;
                     world.do((clientManager, desktopManager) => {
-                        Tiled.moveWindowToOutput(window, desktopManager);
+                        Tiled.moveDraggedWindowToOutput(window, desktopManager);
                         window.setMoving(false);
                         window.column.grid.desktop.onLayoutChanged();
                     });
@@ -194,6 +203,9 @@ namespace ClientState {
                         return;
                     }
 
+                    if (!moving && !kwinClient.move) {
+                        Tiled.moveWindowToOutput(window, desktopManager);
+                    }
                     window.onFullScreenChanged(kwinClient.fullScreen);
                 });
             });
@@ -232,6 +244,30 @@ namespace ClientState {
             const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn());
             const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
             window.moveToColumn(newColumn, true, passFocus);
+        }
+
+        private static moveDraggedWindowToOutput(window: Window, desktopManager: DesktopManager) {
+            const kwinClient = window.client.kwinClient;
+            const currentGridScreen = window.column.grid.desktop.screen;
+            if (kwinClient.output === currentGridScreen) {
+                const cursor = Workspace.cursorPos;
+                const cursorOutput = Workspace.screenAt(cursor);
+                if (cursorOutput !== null && cursorOutput !== currentGridScreen && Workspace.screens.includes(cursorOutput)) {
+                    const area = Workspace.clientArea(
+                        ClientAreaOption.ScreenArea,
+                        cursorOutput,
+                        Clients.getKwinDesktopApprox(kwinClient),
+                    );
+                    if (
+                        cursor.x >= area.x && cursor.x < rectRight(area) &&
+                        cursor.y >= area.y && cursor.y < rectBottom(area) &&
+                        rectsOverlap(roundQtRect(kwinClient.frameGeometry), area)
+                    ) {
+                        Workspace.sendClientToScreen(kwinClient, cursorOutput);
+                    }
+                }
+            }
+            Tiled.moveWindowToOutput(window, desktopManager);
         }
 
         public static moveWindowToOutput(window: Window, desktopManager: DesktopManager) {

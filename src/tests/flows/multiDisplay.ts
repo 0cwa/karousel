@@ -191,3 +191,95 @@ tests.register("Screen switch uses the output under the cursor", 1, () => {
 
     world.destroy();
 });
+
+tests.register("Dragging a tall tiled window onto a stacked display follows the drop cursor", 1, () => {
+    const config = getDefaultConfig();
+    config.untileOnDrag = false;
+    const { workspaceMock, world } = init(config);
+    const primaryOutput = workspaceMock.activeScreen;
+    const topOutput: Output = { __brand: "Output" };
+    const topArea = new MockQmlRect(0, 0, 1360, 768);
+    const primaryArea = new MockQmlRect(0, 768, 1440, 900);
+    workspaceMock.screens = [primaryOutput, topOutput];
+    workspaceMock.outputAreas.set(primaryOutput, primaryArea);
+    workspaceMock.outputAreas.set(topOutput, topArea);
+    workspaceMock.screensChanged.fire();
+
+    const [client] = workspaceMock.createClientsWithWidths(1200);
+    Assert.equal(client.output, primaryOutput);
+    Assert.assert(client.getActualFrameGeometry().y >= primaryArea.y);
+
+    // Drag the full-height window halfway onto the shorter display above:
+    // the window center is still on primaryOutput, while the cursor and top of the window are on topOutput.
+    client.move = true;
+    client.interactiveMoveResizeStarted.fire();
+    workspaceMock.cursorPos = new MockQmlPoint(500, 380);
+    const partialDragFrame = new MockQmlRect(0, 360, 1200, 868);
+    client.frameGeometry = partialDragFrame;
+    // Simulate KWin's leaveInteractiveMoveResize() clearing `move` before interactiveMoveResizeFinished().
+    client.move = false;
+    client.frameGeometry = new MockQmlRect(0, 361, 1200, 868);
+    Assert.equalRects(client.getActualFrameGeometry(), new MockQmlRect(0, 361, 1200, 868), {
+        message: "pre-finish frameGeometryChanged must not snap the dragged window back to the source display",
+    });
+    client.interactiveMoveResizeFinished.fire();
+
+    Assert.equal(client.output, topOutput, { message: "drop cursor on overlapping target display must move window to that display" });
+    Assert.assert(client.getActualFrameGeometry().y < topArea.height);
+    Assert.assert(rectBottom(client.getActualFrameGeometry()) <= topArea.height);
+
+    // A canceled drag restores the frame to its source output even if the cursor stays elsewhere.
+    client.move = true;
+    client.interactiveMoveResizeStarted.fire();
+    workspaceMock.cursorPos = new MockQmlPoint(500, 1000);
+    const restoredOnTop = new MockQmlRect(0, 20, 1200, 700);
+    client.frameGeometry = restoredOnTop;
+    client.move = false;
+    client.interactiveMoveResizeFinished.fire();
+    Assert.equal(client.output, topOutput, { message: "canceled drag without overlap on the cursor output must stay on its output" });
+
+    world.destroy();
+});
+
+tests.register("Pinning and fullscreening on a secondary display stays on that display", 1, () => {
+    const config = getDefaultConfig();
+    config.untileOnDrag = false;
+    const { workspaceMock, world } = init(config);
+    const primaryOutput = workspaceMock.activeScreen;
+    const secondaryOutput: Output = { __brand: "Output" };
+    const primaryArea = new MockQmlRect(0, 0, 1440, 900);
+    const secondaryArea = new MockQmlRect(1440, 0, 1920, 1080);
+    workspaceMock.screens = [primaryOutput, secondaryOutput];
+    workspaceMock.outputAreas.set(primaryOutput, primaryArea);
+    workspaceMock.outputAreas.set(secondaryOutput, secondaryArea);
+    workspaceMock.screensChanged.fire();
+
+    // Pinning a tiled window dragged onto the secondary display must not clamp it back to primaryArea.
+    const [pinnedClient] = workspaceMock.createClientsWithWidths(800);
+    const pinnedFrame = new MockQmlRect(1440, 0, 960, 1080);
+    pinnedClient.output = secondaryOutput;
+    pinnedClient.pin(pinnedFrame);
+    Assert.equalRects(pinnedClient.getActualFrameGeometry(), pinnedFrame, {
+        message: "pinning onto another display must preserve the quick-tile geometry on that display",
+    });
+
+    // A maximized window on the secondary display transitioning to fullscreen must not be snapped back
+    // if KWin drops maximization while fullscreen is active.
+    const mediaClient = new MockKwinClient(new MockQmlRect(1500, 50, 800, 600));
+    mediaClient.output = secondaryOutput;
+    workspaceMock.createWindows(mediaClient);
+    mediaClient.setMaximize(true, true);
+    mediaClient.fullScreen = true;
+    mediaClient.setMaximize(false, false);
+    Assert.assert(mediaClient.fullScreen);
+    Assert.equal(mediaClient.output, secondaryOutput);
+    Assert.equalRects(mediaClient.getActualFrameGeometry(), secondaryArea, {
+        message: "unmaximizing while fullscreen must not rearrange the window out of fullscreen",
+    });
+
+    mediaClient.fullScreen = false;
+    Assert.equal(mediaClient.output, secondaryOutput);
+    Assert.assert(mediaClient.getActualFrameGeometry().x >= secondaryArea.x);
+
+    world.destroy();
+});

@@ -203,7 +203,7 @@ class ClientManager {
             if (!(state instanceof ClientState.Tiled)) {
                 continue;
             }
-            if (!client.kwinClient.move || !availableScreens.includes(state.window.column.grid.desktop.screen)) {
+            if ((!client.kwinClient.move && !state.window.isMoving()) || !availableScreens.includes(state.window.column.grid.desktop.screen)) {
                 ClientState.Tiled.moveWindowToOutput(state.window, this.desktopManager);
             }
         }

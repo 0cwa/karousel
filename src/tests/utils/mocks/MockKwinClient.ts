@@ -78,11 +78,12 @@ class MockKwinClient {
         );
 
         if (!this._fullScreen) {
+            const outputArea = Workspace.clientArea(ClientAreaOption.MaximizeArea, this.output, Workspace.currentDesktop);
             this.frameGeometry = new MockQmlRect(
-                horizontally ? 0             : this.windowedFrameGeometry.x,
-                vertically   ? 0             : this.windowedFrameGeometry.y,
-                horizontally ? screen.width  : this.windowedFrameGeometry.width,
-                vertically   ? screen.height : this.windowedFrameGeometry.height,
+                horizontally ? outputArea.x      : this.windowedFrameGeometry.x,
+                vertically   ? outputArea.y      : this.windowedFrameGeometry.y,
+                horizontally ? outputArea.width  : this.windowedFrameGeometry.width,
+                vertically   ? outputArea.height : this.windowedFrameGeometry.height,
             );
         }
     }
@@ -123,7 +124,10 @@ class MockKwinClient {
     public set fullScreen(fullScreen: boolean) {
         const oldFullScreen = this._fullScreen;
         this.hasBorder = !fullScreen;
-        const targetFrameGeometry = fullScreen ? screen : this.windowedFrameGeometry;
+        const outputArea = Workspace.clientArea(ClientAreaOption.FullScreenArea, this.output, Workspace.currentDesktop);
+        const targetFrameGeometry = fullScreen ?
+            new MockQmlRect(outputArea.x, outputArea.y, outputArea.width, outputArea.height) :
+            this.windowedFrameGeometry;
 
         runReorder(
             () => {
@@ -135,25 +139,25 @@ class MockKwinClient {
             () => {
                 if (oldFullScreen && !fullScreen) {
                     // when switching from full-screen to windowed, Kwin sometimes first adds the frame before changing the frameGeometry to the final value
-                    if (!rectEquals(this.frameGeometry, screen)) {
+                    if (!rectEquals(this.frameGeometry, outputArea)) {
                         // already has windowed frame geometry, don't undo that
                         return;
                     }
                     runOneOf(
                         () => {
                             this.frameGeometry = new MockQmlRect(
-                                0,
-                                0,
-                                screen.width + 2 * MockKwinClient.borderThickness,
-                                screen.height + 2 * MockKwinClient.borderThickness,
+                                outputArea.x,
+                                outputArea.y,
+                                outputArea.width + 2 * MockKwinClient.borderThickness,
+                                outputArea.height + 2 * MockKwinClient.borderThickness,
                             );
                         },
                         () => {
                             this.frameGeometry = new MockQmlRect(
-                                -MockKwinClient.borderThickness,
-                                -MockKwinClient.borderThickness,
-                                screen.width + 2 * MockKwinClient.borderThickness,
-                                screen.height + 2 * MockKwinClient.borderThickness,
+                                outputArea.x - MockKwinClient.borderThickness,
+                                outputArea.y - MockKwinClient.borderThickness,
+                                outputArea.width + 2 * MockKwinClient.borderThickness,
+                                outputArea.height + 2 * MockKwinClient.borderThickness,
                             );
                         },
                         () => {},
