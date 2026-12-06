@@ -196,6 +196,27 @@ class ClientManager {
         }
     }
 
+    public updateTiledOutputs() {
+        const availableScreens = Workspace.screens;
+        for (const client of this.clientMap.values()) {
+            const state = client.stateManager.getState();
+            if (!(state instanceof ClientState.Tiled)) {
+                continue;
+            }
+            if ((!client.kwinClient.move && !state.window.isMoving()) || !availableScreens.includes(state.window.column.grid.desktop.screen)) {
+                ClientState.Tiled.moveWindowToOutput(state.window, this.desktopManager);
+            }
+        }
+    }
+
+    public moveClientToScreen(kwinClient: KwinClient, output: Output) {
+        Workspace.sendClientToScreen(kwinClient, output);
+        const window = this.findTiledWindow(kwinClient);
+        if (window !== null) {
+            ClientState.Tiled.moveWindowToOutput(window, this.desktopManager);
+        }
+    }
+
     public findTiledWindow(kwinClient: KwinClient) {
         const client = this.clientMap.get(kwinClient);
         if (client === undefined) {

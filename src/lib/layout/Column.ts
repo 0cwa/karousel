@@ -275,6 +275,10 @@ class Column {
         }
     }
 
+    public raiseWindows() {
+        this.arrangeZ();
+    }
+
     public toggleStacked() {
         if (this.windows.length() < 2) {
             return;

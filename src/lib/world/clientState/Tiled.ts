@@ -25,7 +25,12 @@ namespace ClientState {
             window.setMoving(false);
             window.destroy(passFocus);
 
-            Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, grid.desktop.clientArea);
+            const restoreArea = Workspace.clientArea(
+                ClientAreaOption.PlacementArea,
+                client.kwinClient.output,
+                Clients.getKwinDesktopApprox(client.kwinClient),
+            );
+            Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, restoreArea);
         }
 
         private static initSignalManager(world: World, window: Window, config: LayoutConfig) {
@@ -57,6 +62,18 @@ namespace ClientState {
                 });
             });
 
+            let moving = false;
+            let resizing = false;
+            let resizeStartWidth = 0;
+            let resizeNeighbor: { column: Column, startWidth: number } | undefined;
+
+            manager.connect(kwinClient.outputChanged, () => {
+                if (moving || kwinClient.move) {
+                    return;
+                }
+                world.onTiledOutputChanged();
+            });
+
             manager.connect(kwinClient.minimizedChanged, () => {
                 console.assert(kwinClient.minimized);
                 world.do((clientManager, desktopManager) => {
@@ -65,15 +82,14 @@ namespace ClientState {
             });
 
             manager.connect(kwinClient.maximizedAboutToChange, (maximizedMode: MaximizedMode) => {
-                world.do(() => {
+                world.do((clientManager, desktopManager) => {
+                    if (!moving && !kwinClient.move) {
+                        Tiled.moveWindowToOutput(window, desktopManager);
+                    }
                     window.onMaximizedChanged(maximizedMode);
                 });
             });
 
-            let moving = false;
-            let resizing = false;
-            let resizeStartWidth = 0;
-            let resizeNeighbor: { column: Column, startWidth: number } | undefined;
             manager.connect(kwinClient.interactiveMoveResizeStarted, () => {
                 if (kwinClient.move) {
                     if (config.untileOnDrag) {
@@ -106,9 +122,10 @@ namespace ClientState {
             manager.connect(kwinClient.interactiveMoveResizeFinished, () => {
                 if (moving) {
                     moving = false;
-                    world.do(() => {
+                    world.do((clientManager, desktopManager) => {
+                        Tiled.moveDraggedWindowToOutput(window, desktopManager);
                         window.setMoving(false);
-                        window.column.grid.desktop.onLayoutChanged(); // move the dragged window back to its position
+                        window.column.grid.desktop.onLayoutChanged();
                     });
                 }
                 if (resizing) {
@@ -186,6 +203,9 @@ namespace ClientState {
                         return;
                     }
 
+                    if (!moving && !kwinClient.move) {
+                        Tiled.moveWindowToOutput(window, desktopManager);
+                    }
                     window.onFullScreenChanged(kwinClient.fullScreen);
                 });
             });
@@ -224,6 +244,51 @@ namespace ClientState {
             const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn());
             const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
             window.moveToColumn(newColumn, true, passFocus);
+        }
+
+        private static moveDraggedWindowToOutput(window: Window, desktopManager: DesktopManager) {
+            const kwinClient = window.client.kwinClient;
+            const currentGridScreen = window.column.grid.desktop.screen;
+            if (kwinClient.output === currentGridScreen) {
+                const cursor = Workspace.cursorPos;
+                const cursorOutput = Workspace.screenAt(cursor);
+                if (cursorOutput !== null && cursorOutput !== currentGridScreen && Workspace.screens.includes(cursorOutput)) {
+                    const area = Workspace.clientArea(
+                        ClientAreaOption.ScreenArea,
+                        cursorOutput,
+                        Clients.getKwinDesktopApprox(kwinClient),
+                    );
+                    if (
+                        cursor.x >= area.x && cursor.x < rectRight(area) &&
+                        cursor.y >= area.y && cursor.y < rectBottom(area) &&
+                        rectsOverlap(roundQtRect(kwinClient.frameGeometry), area)
+                    ) {
+                        Workspace.sendClientToScreen(kwinClient, cursorOutput);
+                    }
+                }
+            }
+            Tiled.moveWindowToOutput(window, desktopManager);
+        }
+
+        public static moveWindowToOutput(window: Window, desktopManager: DesktopManager) {
+            const kwinClient = window.client.kwinClient;
+            const availableScreens = Workspace.screens;
+            if (availableScreens.length === 0) {
+                return;
+            }
+            let output = kwinClient.output;
+            if (!availableScreens.includes(output)) {
+                output = availableScreens.includes(Workspace.activeScreen) ? Workspace.activeScreen : availableScreens[0];
+                Workspace.sendClientToScreen(kwinClient, output);
+            }
+            const desktop = kwinClient.activities.length === 1 && kwinClient.desktops.length === 1 ?
+                desktopManager.getDesktop(output, kwinClient.activities[0], kwinClient.desktops[0]) :
+                undefined;
+            if (desktop === undefined || desktop.grid === window.column.grid) {
+                return;
+            }
+            const column = new Column(desktop.grid, desktop.grid.getLastFocusedColumn() ?? desktop.grid.getLastColumn());
+            window.moveToColumn(column, true, FocusPassing.Type.None);
         }
 
         private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {
