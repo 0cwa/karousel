@@ -50,3 +50,13 @@ tests.register("Pin", 20, () => {
     pinned.frameGeometry = new MockQmlRect(10, 20, 100, 200); // This is needed because the window's preferredWidth can change when pinning, because frameGeometryChanged can fire before tileChanged. TODO: Ensure pinned window keeps its preferredWidth.
     Assert.grid(config, tilingArea, 100, [ [tiled1], [tiled2], [pinned] ], true);
 });
+
+tests.register("Pin preserves quick-tile geometry outside the source screen area", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock } = init(config);
+
+    const [client] = workspaceMock.createClients(1);
+    const outsidePinnedFrame = new MockQmlRect(screen.width + 40, 0, screen.width / 2, screen.height);
+    client.pin(outsidePinnedFrame);
+    Assert.equalRects(client.getActualFrameGeometry(), outsidePinnedFrame);
+});

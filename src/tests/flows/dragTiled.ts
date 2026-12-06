@@ -32,3 +32,26 @@ tests.register("Drag tiled window, keep tiled", 20, () => {
     Assert.tiledClient(clientManager, client1);
     Assert.grid(config, tilingArea, 100, [[client0], [client1]], true);
 });
+
+tests.register("Drag tiled window holds layout until interactiveMoveResizeFinished", 1, () => {
+    const config = getDefaultConfig();
+    config.untileOnDrag = false;
+    const { workspaceMock } = init(config);
+
+    const [client] = workspaceMock.createClientsWithWidths(200);
+    client.move = true;
+    client.interactiveMoveResizeStarted.fire();
+
+    const draggedFrame = new MockQmlRect(120, 40, 220, 500);
+    client.frameGeometry = draggedFrame;
+    Assert.equalRects(client.getActualFrameGeometry(), draggedFrame);
+
+    // KWin clears `move` in leaveInteractiveMoveResize() before interactiveMoveResizeFinished().
+    client.move = false;
+    const preFinishFrame = new MockQmlRect(125, 45, 220, 500);
+    client.frameGeometry = preFinishFrame;
+    Assert.equalRects(client.getActualFrameGeometry(), preFinishFrame);
+
+    client.interactiveMoveResizeFinished.fire();
+    Assert.grid(config, tilingArea, 200, [[client]], true);
+});

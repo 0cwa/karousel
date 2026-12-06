@@ -76,12 +76,14 @@ class MockKwinClient {
             ),
         );
 
-        this.frameGeometry = new MockQmlRect(
-            horizontally ? 0             : this.windowedFrameGeometry.x,
-            vertically   ? 0             : this.windowedFrameGeometry.y,
-            horizontally ? screen.width  : this.windowedFrameGeometry.width,
-            vertically   ? screen.height : this.windowedFrameGeometry.height,
-        );
+        if (!this._fullScreen) {
+            this.frameGeometry = new MockQmlRect(
+                horizontally ? 0             : this.windowedFrameGeometry.x,
+                vertically   ? 0             : this.windowedFrameGeometry.y,
+                horizontally ? screen.width  : this.windowedFrameGeometry.width,
+                vertically   ? screen.height : this.windowedFrameGeometry.height,
+            );
+        }
     }
 
     public get clientGeometry() {

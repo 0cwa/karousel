@@ -51,6 +51,22 @@
             Assert.equal(kwinClient.keepBelow, shouldKeepBelow(true));
             Assert.equal(kwinClient.keepAbove, shouldKeepAbove(true));
             Assert.rect(kwinClient.getActualFrameGeometry(), columnLeftX, columnTopY, 300, columnHeight);
+
+            // Transitioning from maximized to fullscreen (and dropping maximization while fullscreen)
+            // must preserve fullscreen state and layering.
+            kwinClient.setMaximize(true, true);
+            kwinClient.fullScreen = true;
+            kwinClient.setMaximize(false, false);
+            Assert.assert(kwinClient.fullScreen);
+            Assert.equal(kwinClient.keepBelow, shouldKeepBelow(false));
+            Assert.equal(kwinClient.keepAbove, shouldKeepAbove(false));
+            Assert.equalRects(kwinClient.getActualFrameGeometry(), screen);
+
+            kwinClient.fullScreen = false;
+            Assert.assert(!kwinClient.fullScreen);
+            Assert.equal(kwinClient.keepBelow, shouldKeepBelow(true));
+            Assert.equal(kwinClient.keepAbove, shouldKeepAbove(true));
+            Assert.rect(kwinClient.getActualFrameGeometry(), columnLeftX, columnTopY, 300, columnHeight);
         });
 
         tests.register("Maximize with transient " + suffix, 100, () => {
