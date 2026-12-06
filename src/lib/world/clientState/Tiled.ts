@@ -22,6 +22,7 @@ namespace ClientState {
             const window = this.window;
             const grid = window.column.grid;
             const client = window.client;
+            window.setMoving(false);
             window.destroy(passFocus);
 
             Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, grid.desktop.clientArea);
@@ -81,6 +82,7 @@ namespace ClientState {
                         });
                     } else {
                         moving = true;
+                        window.setMoving(true);
                     }
                     return;
                 }
@@ -104,7 +106,10 @@ namespace ClientState {
             manager.connect(kwinClient.interactiveMoveResizeFinished, () => {
                 if (moving) {
                     moving = false;
-                    world.do(() => window.column.grid.desktop.onLayoutChanged()); // move the dragged window back to its position
+                    world.do(() => {
+                        window.setMoving(false);
+                        window.column.grid.desktop.onLayoutChanged(); // move the dragged window back to its position
+                    });
                 }
                 if (resizing) {
                     resizing = false;
@@ -160,6 +165,8 @@ namespace ClientState {
                         }
                     });
                 } else if (
+                    !moving &&
+                    !kwinClient.move &&
                     !window.column.grid.isUserResizing() &&
                     !client.isManipulatingGeometry(newGeometry) &&
                     client.getMaximizedMode() === MaximizedMode.Unmaximized &&
@@ -254,8 +261,8 @@ namespace ClientState {
             client.setFullScreen(false);
             if (client.kwinClient.tile === null) {
                 client.setMaximize(false, false);
+                client.ensureVisible(screenSize);
             }
-            client.ensureVisible(screenSize);
         }
     }
 
