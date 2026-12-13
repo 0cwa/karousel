@@ -2,6 +2,7 @@ namespace SignalGrouping {
     export class Group {
         private argsBySignal = new Map<QSignal<[any]>, [[any]]>();
         private delayer = new Delayer(50, () => this.fire());
+        private destroyed = false;
 
         constructor(
             private handlers: Handler<any>[], // in order of decreasing priority
@@ -11,6 +12,9 @@ namespace SignalGrouping {
             const signals = collectSignals(this.handlers);
             for (const signal of signals) {
                 manager.connect(signal, (...args: any) => {
+                    if (this.destroyed) {
+                        return;
+                    }
                     if (this.argsBySignal.has(signal)) {
                         // the same signal fired again, so it doesn't belong to the pending group
                         this.fire();
@@ -22,12 +26,27 @@ namespace SignalGrouping {
         }
 
         public interrupt() {
+            if (this.destroyed) {
+                return;
+            }
             if (this.argsBySignal.size > 0) {
                 this.fire();
             }
         }
 
+        public destroy() {
+            if (this.destroyed) {
+                return;
+            }
+            this.destroyed = true;
+            this.argsBySignal.clear();
+            this.delayer.destroy();
+        }
+
         private fire() {
+            if (this.destroyed) {
+                return;
+            }
             // clear before calling the handler, because the handler may trigger `interrupt`
             const argsBySignal = this.argsBySignal;
             this.argsBySignal = new Map();

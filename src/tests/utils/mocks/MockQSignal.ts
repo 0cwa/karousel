@@ -11,6 +11,22 @@ class MockQSignal<T extends unknown[]> {
         this.handlers.delete(handler);
     };
 
+    public getListenerCount() {
+        return this.handlers.size;
+    }
+
+    // Test-only hook for a signal delivery that was queued before disconnect.
+    // The mock has no event loop, so callers invoke the returned delivery
+    // function explicitly.
+    public queue(...args: [...T]) {
+        const handlers = Array.from(this.handlers);
+        return () => {
+            for (const handler of handlers) {
+                handler(...args);
+            }
+        };
+    }
+
     public fire(...args: [...T]) {
         for (const handler of this.handlers) {
             handler(...args);

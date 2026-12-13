@@ -65,8 +65,11 @@ class ClientManager {
         if (kwinClient !== this.lastFocusedClient) {
             passFocus = FocusPassing.Type.None;
         }
-        client.destroy(passFocus);
+
+        // clientMap contains only live clients. Remove this entry before teardown
+        // because state cleanup can synchronously re-enter client-manager lookups.
         this.clientMap.delete(kwinClient);
+        client.destroy(passFocus);
     }
 
     public willPassFocusOnRemove(kwinClient: KwinClient) {
