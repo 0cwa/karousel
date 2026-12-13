@@ -12,7 +12,11 @@ class SignalManager {
 
     public destroy() {
         for (const connection of this.connections) {
-            connection.signal.disconnect(connection.handler);
+            try {
+                connection.signal.disconnect(connection.handler);
+            } catch (_error) {
+                // KWin can destroy underlying QObjects before script teardown disconnects their signals.
+            }
         }
         this.connections = [];
     }

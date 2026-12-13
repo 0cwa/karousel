@@ -370,3 +370,21 @@ tests.register("Destroy cancels grouped signal timer", 1, () => {
     Assert.equal(activationsAfterDestroy, 0);
     Assert.assert(workspaceMock.activeWindow !== survivor);
 });
+
+tests.register("Destroy continues disconnecting remaining signals after a deleted QObject", 1, () => {
+    const manager = new SignalManager();
+    const deletedSignal = new MockQSignal<[]>();
+    const liveSignal = new MockQSignal<[]>();
+
+    let liveCalls = 0;
+    manager.connect(deletedSignal, () => {});
+    manager.connect(liveSignal, () => liveCalls++);
+
+    deletedSignal.disconnect = () => {
+        throw new Error("Function.prototype.disconnect: cannot disconnect from deleted QObject");
+    };
+
+    manager.destroy();
+    liveSignal.fire();
+    Assert.equal(liveCalls, 0);
+});
