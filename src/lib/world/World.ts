@@ -163,8 +163,8 @@ class World {
             const focusedWindow = Workspace.activeWindow === null ? null : clientManager.findTiledWindow(Workspace.activeWindow);
             const currentDesktop = desktopManager.getCurrentDesktop();
             if (currentDesktop !== undefined) {
-                console.assert(focusedWindow === null || focusedWindow.column.grid.desktop === currentDesktop);
-                currentDesktop.gestureScrollFinish(focusedWindow);
+                const focusedOnCurrent = focusedWindow !== null && focusedWindow.column.grid.desktop === currentDesktop ? focusedWindow : null;
+                currentDesktop.gestureScrollFinish(focusedOnCurrent);
             }
         });
     }

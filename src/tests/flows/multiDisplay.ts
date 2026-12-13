@@ -283,3 +283,43 @@ tests.register("Pinning and fullscreening on a secondary display stays on that d
 
     world.destroy();
 });
+
+tests.register("Cross-output move with frameGeometryChanged does not snap back before deferred reconciliation", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    qtMock.deferCalls = true;
+    const firstOutput = workspaceMock.activeScreen;
+    const secondOutput: Output = { __brand: "Output" };
+    const firstArea = new MockQmlRect(0, 0, 1360, 768);
+    const secondArea = new MockQmlRect(0, 768, 1360, 768);
+    workspaceMock.screens = [firstOutput, secondOutput];
+    workspaceMock.outputAreas.set(firstOutput, firstArea);
+    workspaceMock.outputAreas.set(secondOutput, secondArea);
+    workspaceMock.inferOutputFromFrameGeometry = true;
+    workspaceMock.screensChanged.fire();
+
+    const [clientA, clientB] = workspaceMock.createClientsWithWidths(640, 640);
+    Assert.equal(clientB.output, firstOutput);
+
+    // Real KWin's Window::sendToOutput moves frameGeometry onto the target output, emitting
+    // outputChanged (which Karousel defers with Qt.callLater) and frameGeometryChanged synchronously.
+    clientB.frameGeometry = new MockQmlRect(388, 914, 640, 508);
+    Assert.equal(clientB.output, secondOutput, {
+        message: "synchronous frameGeometryChanged must not snap a window back to its old output",
+    });
+
+    // Gesture scroll finish while an active window's output change is still deferred must not assert or snap back.
+    workspaceMock.activeWindow = clientB;
+    world.gestureScroll(0.1);
+    world.gestureScrollFinish();
+    Assert.equal(clientB.output, secondOutput);
+
+    qtMock.runDeferredCalls();
+    Assert.equal(clientB.output, secondOutput);
+    Assert.assert(clientB.getActualFrameGeometry().y >= secondArea.y, {
+        message: "deferred reconciliation must tile the window on the target output",
+    });
+    Assert.equal(clientA.output, firstOutput);
+
+    world.destroy();
+});

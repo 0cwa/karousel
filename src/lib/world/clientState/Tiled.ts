@@ -184,6 +184,12 @@ namespace ClientState {
                 } else if (
                     !moving &&
                     !kwinClient.move &&
+                    kwinClient.output !== window.column.grid.desktop.screen
+                ) {
+                    world.onTiledOutputChanged();
+                } else if (
+                    !moving &&
+                    !kwinClient.move &&
                     !window.column.grid.isUserResizing() &&
                     !client.isManipulatingGeometry(newGeometry) &&
                     client.getMaximizedMode() === MaximizedMode.Unmaximized &&
