@@ -8,6 +8,9 @@ class MockWorkspace {
     ];
     public currentActivity = this.activities[0];
     public activeScreen: Output = { __brand: "Output" };
+    public screens: Output[] = [this.activeScreen];
+    public readonly outputAreas = new Map<Output, MockQmlRect>([[this.activeScreen, screen]]);
+    public inferOutputFromFrameGeometry = false;
     public readonly windows: MockKwinClient[] = [];
     public cursorPos = new MockQmlPoint(0, 0);
 
@@ -23,9 +26,44 @@ class MockWorkspace {
     public readonly desktopsChanged = new MockQSignal<[]>();
     public readonly currentActivityChanged = new MockQSignal<[]>();
     public readonly virtualScreenSizeChanged = new MockQSignal<[]>();
+    public readonly virtualScreenGeometryChanged = new MockQSignal<[]>();
 
     public clientArea(option: ClientAreaOption, output: Output, kwinDesktop: KwinDesktop) {
-        return screen;
+        return this.outputAreas.get(output) ?? screen;
+    }
+
+    public screenAt(pos: QmlPoint) {
+        let closest: Output | null = null;
+        let minDistance = Infinity;
+        for (const output of this.screens) {
+            const area = this.outputAreas.get(output) ?? screen;
+            const dx = pos.x - clamp(pos.x, area.x, rectRight(area) - 1);
+            const dy = pos.y - clamp(pos.y, area.y, rectBottom(area) - 1);
+            const distance = dx * dx + dy * dy;
+            if (distance < minDistance) {
+                closest = output;
+                minDistance = distance;
+            }
+        }
+        return closest;
+    }
+
+    public updateOutputFromFrameGeometry(client: MockKwinClient) {
+        if (!this.inferOutputFromFrameGeometry) {
+            return;
+        }
+        const frame = client.getActualFrameGeometry();
+        const center = new MockQmlPoint(frame.x + frame.width / 2, frame.y + frame.height / 2);
+        const output = this.screenAt(center);
+        if (output !== null) {
+            client.output = output;
+        }
+    }
+
+    public currentDesktopForScreen?: (output: Output) => KwinDesktop = () => this.currentDesktop;
+
+    public sendClientToScreen(kwinClient: KwinClient, output: Output) {
+        (kwinClient as MockKwinClient).output = output;
     }
 
     public raiseWindow(kwinClient: KwinClient) {}

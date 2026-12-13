@@ -6,6 +6,7 @@ https://github.com/peterfajdiga/karousel/assets/22796326/2ab62d18-09c7-45f9-8fda
 
 A scrollable tiling window manager tiles windows, but it does not maximize their widths. Instead, it leaves the width of windows to the user's control.
 Windows are automatically centered when possible. And when running out of width, windows can be scrolled through horizontally.
+Each display has its own layout. When a display is removed, tiled windows on it move to the active display (or the first remaining display).
 
 Similar window managers include [PaperWM](https://github.com/paperwm/PaperWM),
 [Niri](https://github.com/YaLTeR/niri), and
@@ -18,7 +19,6 @@ Karousel requires the following QML modules:
 - org.kde.notification 1.0
 
 ## Limitations
-- Doesn't support multiple screens
 - Doesn't support windows on all desktops
 - Doesn't support windows on multiple activities
 
@@ -76,7 +76,7 @@ Here's the default ones:
 | Meta+Alt+PgDown          | Scroll right                                                                                                                   |
 | Meta+Alt+Home            | Scroll to start                                                                                                                |
 | Meta+Alt+End             | Scroll to end                                                                                                                  |
-| Meta+Ctrl+Return         | Move Karousel grid to the current screen                                                                                       |
+| Meta+Ctrl+Return         | Move the focused window to the current screen                                                                                  |
 | (unassigned)             | Move this and all following columns to the next desktop                                                                        |
 | (unassigned)             | Move this and all following columns to the previous desktop                                                                    |
 | Meta+[N]                 | Move focus to column N (Clashes with default KDE shortcuts, may require manual remapping)                                      |

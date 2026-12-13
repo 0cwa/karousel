@@ -12,7 +12,7 @@ class MockKwinClient {
     public resize = false;
     public readonly fullScreenable: boolean = true;
     public readonly maximizable: boolean = true;
-    public readonly output: Output = { __brand: "Output" };
+    private _output: Output = Workspace.activeScreen;
     public resourceClass = "app";
     public readonly dock: boolean = false;
     public readonly normalWindow: boolean = true;
@@ -40,6 +40,7 @@ class MockKwinClient {
     public readonly maximizedAboutToChange = new MockQSignal<[MaximizedMode]>();
     public readonly captionChanged = new MockQSignal<[]>();
     public readonly tileChanged = new MockQSignal<[]>();
+    public readonly outputChanged = new MockQSignal<[]>();
     public readonly interactiveMoveResizeStarted = new MockQSignal<[]>();
     public readonly interactiveMoveResizeFinished = new MockQSignal<[]>();
     public readonly frameGeometryChanged = new MockQSignal<[oldGeometry: QmlRect]>();
@@ -77,11 +78,12 @@ class MockKwinClient {
         );
 
         if (!this._fullScreen) {
+            const outputArea = Workspace.clientArea(ClientAreaOption.MaximizeArea, this.output, Workspace.currentDesktop);
             this.frameGeometry = new MockQmlRect(
-                horizontally ? 0             : this.windowedFrameGeometry.x,
-                vertically   ? 0             : this.windowedFrameGeometry.y,
-                horizontally ? screen.width  : this.windowedFrameGeometry.width,
-                vertically   ? screen.height : this.windowedFrameGeometry.height,
+                horizontally ? outputArea.x      : this.windowedFrameGeometry.x,
+                vertically   ? outputArea.y      : this.windowedFrameGeometry.y,
+                horizontally ? outputArea.width  : this.windowedFrameGeometry.width,
+                vertically   ? outputArea.height : this.windowedFrameGeometry.height,
             );
         }
     }
@@ -122,7 +124,10 @@ class MockKwinClient {
     public set fullScreen(fullScreen: boolean) {
         const oldFullScreen = this._fullScreen;
         this.hasBorder = !fullScreen;
-        const targetFrameGeometry = fullScreen ? screen : this.windowedFrameGeometry;
+        const outputArea = Workspace.clientArea(ClientAreaOption.FullScreenArea, this.output, Workspace.currentDesktop);
+        const targetFrameGeometry = fullScreen ?
+            new MockQmlRect(outputArea.x, outputArea.y, outputArea.width, outputArea.height) :
+            this.windowedFrameGeometry;
 
         runReorder(
             () => {
@@ -134,25 +139,25 @@ class MockKwinClient {
             () => {
                 if (oldFullScreen && !fullScreen) {
                     // when switching from full-screen to windowed, Kwin sometimes first adds the frame before changing the frameGeometry to the final value
-                    if (!rectEquals(this.frameGeometry, screen)) {
+                    if (!rectEquals(this.frameGeometry, outputArea)) {
                         // already has windowed frame geometry, don't undo that
                         return;
                     }
                     runOneOf(
                         () => {
                             this.frameGeometry = new MockQmlRect(
-                                0,
-                                0,
-                                screen.width + 2 * MockKwinClient.borderThickness,
-                                screen.height + 2 * MockKwinClient.borderThickness,
+                                outputArea.x,
+                                outputArea.y,
+                                outputArea.width + 2 * MockKwinClient.borderThickness,
+                                outputArea.height + 2 * MockKwinClient.borderThickness,
                             );
                         },
                         () => {
                             this.frameGeometry = new MockQmlRect(
-                                -MockKwinClient.borderThickness,
-                                -MockKwinClient.borderThickness,
-                                screen.width + 2 * MockKwinClient.borderThickness,
-                                screen.height + 2 * MockKwinClient.borderThickness,
+                                outputArea.x - MockKwinClient.borderThickness,
+                                outputArea.y - MockKwinClient.borderThickness,
+                                outputArea.width + 2 * MockKwinClient.borderThickness,
+                                outputArea.height + 2 * MockKwinClient.borderThickness,
                             );
                         },
                         () => {},
@@ -198,6 +203,7 @@ class MockKwinClient {
         if (this.windowed) {
             this.windowedFrameGeometry = this._frameGeometry.clone();
         }
+        (Workspace as unknown as MockWorkspace).updateOutputFromFrameGeometry(this);
         if (!rectEquals(frameGeometry, oldFrameGeometry)) {
             this.frameGeometryChanged.fire(oldFrameGeometry);
         }
@@ -266,6 +272,18 @@ class MockKwinClient {
         this._desktops = [desktop];
         this.desktopsChanged.fire();
         workspaceMock.currentDesktop = desktop;
+    }
+
+    public get output() {
+        return this._output;
+    }
+
+    public set output(output: Output) {
+        if (this._output === output) {
+            return;
+        }
+        this._output = output;
+        this.outputChanged.fire();
     }
 
     public get tile() {

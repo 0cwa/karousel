@@ -43,8 +43,14 @@ class Window {
     }
 
     public arrange(x: number, y: number, width: number, height: number) {
-        if (this.skipArrange || this.moving || this.client.kwinClient.move || this.client.kwinClient.fullScreen) {
-            // Let KWin control fullscreen, maximized and interactively moved windows.
+        if (
+            this.skipArrange ||
+            this.moving ||
+            this.client.kwinClient.move ||
+            this.client.kwinClient.fullScreen ||
+            this.client.kwinClient.output !== this.column.grid.desktop.screen
+        ) {
+            // Let KWin control fullscreen, maximized, interactively moved, and migrating windows.
             return;
         }
 

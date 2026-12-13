@@ -2,6 +2,8 @@ class MockQt {
     public readonly __brand = "Qt";
 
     private shortcuts = new Map<string, MockShortcutHandler>();
+    public deferCalls = false;
+    private readonly deferredCalls = new Set<() => void>();
 
     public point(x: number, y: number) {
         return new MockQmlPoint(x, y);
@@ -9,6 +11,22 @@ class MockQt {
 
     public rect(x: number, y: number, width: number, height: number) {
         return new MockQmlRect(x, y, width, height);
+    }
+
+    public callLater(callback: () => void) {
+        if (this.deferCalls) {
+            this.deferredCalls.add(callback);
+        } else {
+            callback();
+        }
+    }
+
+    public runDeferredCalls() {
+        const callbacks = Array.from(this.deferredCalls);
+        this.deferredCalls.clear();
+        for (const callback of callbacks) {
+            callback();
+        }
     }
 
     public createQmlObject(qml: string, parent: QmlObject): QmlObject {

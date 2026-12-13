@@ -136,9 +136,47 @@ class Grid {
     }
 
     public arrange(x: number, visibleRange: Range) {
-        for (const column of this.columns.iterator()) {
-            column.arrange(x, visibleRange, this.userResize);
-            x += column.getWidth() + this.config.gapsInnerHorizontal;
+        if (Workspace.screens.length < 2) {
+            for (const column of this.columns.iterator()) {
+                column.arrange(x, visibleRange, this.userResize);
+                x += column.getWidth() + this.config.gapsInnerHorizontal;
+            }
+        } else {
+            const physicalArea = this.desktop.getPhysicalArea();
+            const visibleColumns: Column[] = [];
+            const overflowRanges: { left: number, right: number }[] = [];
+            for (const column of this.columns.iterator()) {
+                const columnX = x + column.getLeft();
+                const columnRight = columnX + column.getWidth();
+                const isVisible = Range.contains(visibleRange, column);
+                if (isVisible) {
+                    visibleColumns.push(column);
+                    continue;
+                }
+
+                let containedX = columnX;
+                if (column.getRight() <= visibleRange.getLeft()) {
+                    containedX = physicalArea.x;
+                } else if (column.getLeft() >= visibleRange.getRight()) {
+                    containedX = rectRight(physicalArea) - column.getWidth();
+                } else {
+                    containedX = clamp(columnX, physicalArea.x, rectRight(physicalArea) - column.getWidth());
+                }
+                overflowRanges.push({ left: containedX, right: containedX + column.getWidth() });
+                column.arrange(containedX, visibleRange, this.userResize);
+            }
+
+            // Arrange overflow first so visible columns can be raised over their pile-up without changing focus.
+            for (const column of visibleColumns) {
+                column.arrange(x + column.getLeft(), visibleRange, this.userResize);
+            }
+            for (const column of visibleColumns) {
+                const left = x + column.getLeft();
+                const right = left + column.getWidth();
+                if (overflowRanges.some(range => left < range.right && range.left < right)) {
+                    column.raiseWindows();
+                }
+            }
         }
 
         const focusedWindow = this.getLastFocusedWindow();
