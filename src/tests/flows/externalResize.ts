@@ -42,3 +42,42 @@ tests.register("External resize", 1, () => {
         testExternalResizing();
     });
 });
+
+tests.register("Delayed Wayland placement commits do not exhaust rate limiter", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock } = init(config);
+
+    const [client0, client1] = workspaceMock.createClientsWithWidths(tilingArea.width, tilingArea.width);
+    workspaceMock.activeWindow = client1;
+
+    const placedOffScreen = client0.getFrameGeometryCopy();
+    Assert.assert(rectRight(placedOffScreen) <= tilingArea.x, { message: "First column should be off-screen to the left" });
+
+    timeControl(() => {
+        // Simulate repeated delayed Wayland frameGeometryChanged events matching Karousel's own placement
+        for (let i = 0; i < 6; i++) {
+            const staleOldGeometry = new MockQmlRect(
+                placedOffScreen.x + 20 + i,
+                placedOffScreen.y,
+                placedOffScreen.width,
+                placedOffScreen.height,
+            );
+            client0.frameGeometryChanged.fire(staleOldGeometry);
+        }
+
+        // Now simulate KWin confining the off-screen window to the left edge of the screen
+        const confined = new MockQmlRect(
+            screen.x - placedOffScreen.width + 100,
+            placedOffScreen.y,
+            placedOffScreen.width,
+            placedOffScreen.height,
+        );
+        client0.frameGeometry = confined;
+
+        Assert.equalRects(
+            client0.getActualFrameGeometry(),
+            placedOffScreen,
+            { message: "Off-screen window should be returned to its tiled position instead of sticking to the screen edge" },
+        );
+    });
+});
