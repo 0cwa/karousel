@@ -6,6 +6,7 @@ class ClientWrapper {
     private maximizedMode: MaximizedMode | undefined;
     private readonly manipulatingGeometry: Doer;
     private lastPlacement: QmlRect | null; // workaround for issue #19
+    private readonly sizeRefusal: SizeRefusal;
 
     constructor(
         public readonly kwinClient: KwinClient,
@@ -25,6 +26,7 @@ class ClientWrapper {
         this.preferredWidth = kwinClient.frameGeometry.width.round();
         this.manipulatingGeometry = new Doer();
         this.lastPlacement = null;
+        this.sizeRefusal = new SizeRefusal();
         this.stateManager = new ClientState.Manager(constructInitialState(this));
     }
 
@@ -35,6 +37,14 @@ class ClientWrapper {
                 return;
             }
             this.lastPlacement = Qt.rect(x, y, width, height);
+            this.sizeRefusal.onRequested(this.lastPlacement);
+            const currentFrame = this.kwinClient.frameGeometry;
+            if (SizeRefusal.sizeEquals(currentFrame, this.lastPlacement)) {
+                this.sizeRefusal.onAccepted();
+            } else if (this.sizeRefusal.isRefused(currentFrame)) {
+                // only move the window, keep the size that the client insists on
+                this.lastPlacement = Qt.rect(x, y, currentFrame.width, currentFrame.height);
+            }
             this.kwinClient.frameGeometry = this.lastPlacement;
             if (this.kwinClient.frameGeometry !== this.lastPlacement) {
                 // frameGeometry assignment failed. This sometimes happens on Wayland
@@ -121,6 +131,10 @@ class ClientWrapper {
 
     public getMaximizedMode() {
         return this.maximizedMode;
+    }
+
+    public onExternalFrameGeometryChanged(newGeometry: QmlRect) {
+        this.sizeRefusal.onCommitted(newGeometry);
     }
 
     public isManipulatingGeometry(newGeometry: QmlRect | null) {
