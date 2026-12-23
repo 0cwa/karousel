@@ -47,6 +47,7 @@ class MockKwinClient {
     private windowedFrameGeometry: MockQmlRect;
     private windowed = true;
     private configurePending = false;
+    public maxClientHeight = Infinity; // the client refuses to be taller than this, regardless of what Kwin asks for
     private hasBorder = true;
 
     constructor(
@@ -182,6 +183,13 @@ class MockKwinClient {
 
     public set frameGeometry(frameGeometry: MockQmlRect) {
         const oldFrameGeometry = this._frameGeometry;
+        // Kwin snaps sizes to the pixel grid
+        frameGeometry = new MockQmlRect(
+            frameGeometry.x,
+            frameGeometry.y,
+            frameGeometry.width.round() === oldFrameGeometry.width.round() ? oldFrameGeometry.width : frameGeometry.width,
+            frameGeometry.height.round() === oldFrameGeometry.height.round() ? oldFrameGeometry.height : frameGeometry.height,
+        );
         if (frameGeometry.width !== oldFrameGeometry.width || frameGeometry.height !== oldFrameGeometry.height) {
             // on Wayland, a size change makes Kwin send a configure event to the client
             this.configurePending = true;
@@ -190,13 +198,13 @@ class MockKwinClient {
             frameGeometry.x,
             frameGeometry.y,
             frameGeometry.width,
-            frameGeometry.height,
+            Math.min(frameGeometry.height, this.maxClientHeight),
             this.frameGeometryChanged.fire.bind(this.frameGeometryChanged),
         );
         if (this.windowed) {
             this.windowedFrameGeometry = this._frameGeometry.clone();
         }
-        if (!rectEquals(frameGeometry, oldFrameGeometry)) {
+        if (!rectEquals(this._frameGeometry, oldFrameGeometry)) {
             this.frameGeometryChanged.fire(oldFrameGeometry);
         }
     }
