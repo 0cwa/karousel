@@ -108,3 +108,35 @@ tests.register("User resize", 10, () => {
         assertSizes(305, 295, h, h);
     }
 });
+
+tests.register("User resize ignores fractional oldGeometry jitter", 1, () => {
+    const config = getDefaultConfig();
+    config.resizeNeighborColumn = false;
+    const { workspaceMock } = init(config);
+
+    const [clientLeft, clientRight] = workspaceMock.createClientsWithWidths(300, 300);
+    const initialRightX = clientRight.getActualFrameGeometry().x;
+
+    clientLeft.resize = true;
+    clientLeft.interactiveMoveResizeStarted.fire();
+
+    const resizedFrame = clientLeft.getFrameGeometryCopy();
+    const fractionalOldGeometry = new MockQmlRect(
+        resizedFrame.x + 0.25,
+        resizedFrame.y + 0.25,
+        resizedFrame.width,
+        resizedFrame.height,
+    );
+    resizedFrame.width += 20;
+    clientLeft.getActualFrameGeometry().set(resizedFrame);
+    clientLeft.frameGeometryChanged.fire(fractionalOldGeometry);
+
+    // Resizing the right edge must not treat fractional oldGeometry.x as a left-edge resize that scrolls the grid
+    Assert.equal(clientRight.getActualFrameGeometry().x, initialRightX + 20, { message: "Right neighbor should shift right without scrolling the grid left" });
+
+    clientLeft.resize = false;
+    clientLeft.interactiveMoveResizeFinished.fire();
+
+    Assert.equal(clientLeft.getActualFrameGeometry().width, 320, { message: "Left column width should keep the resized width" });
+    Assert.equal(clientRight.getActualFrameGeometry().x, clientLeft.getActualFrameGeometry().x + 320 + gapH, { message: "Right neighbor should remain adjacent after resize finishes" });
+});

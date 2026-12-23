@@ -34,13 +34,14 @@ class ClientWrapper {
                 // window is being manually resized, prevent fighting with the user
                 return;
             }
-            this.lastPlacement = Qt.rect(x, y, width, height);
-            this.kwinClient.frameGeometry = this.lastPlacement;
-            if (this.kwinClient.frameGeometry !== this.lastPlacement) {
+            const targetGeometry = Qt.rect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+            this.lastPlacement = targetGeometry;
+            this.kwinClient.frameGeometry = targetGeometry;
+            if (!rectEquals(roundQtRect(this.kwinClient.frameGeometry), targetGeometry)) {
                 // frameGeometry assignment failed. This sometimes happens on Wayland
                 // when a window is off-screen, effectively making it stuck there.
-                this.kwinClient.frameGeometry.x = x; // This makes it unstuck.
-                this.kwinClient.frameGeometry = this.lastPlacement;
+                this.kwinClient.frameGeometry.x = targetGeometry.x; // This makes it unstuck.
+                this.kwinClient.frameGeometry = targetGeometry;
             }
         });
     }
@@ -104,6 +105,9 @@ class ClientWrapper {
             }
         }
 
+        if (horizontally || vertically) {
+            this.lastPlacement = null;
+        }
         this.manipulatingGeometry.do(() => {
             this.kwinClient.setMaximize(vertically, horizontally);
         });
@@ -114,6 +118,9 @@ class ClientWrapper {
             return;
         }
 
+        if (fullScreen) {
+            this.lastPlacement = null;
+        }
         this.manipulatingGeometry.do(() => {
             this.kwinClient.fullScreen = fullScreen;
         });
@@ -124,7 +131,7 @@ class ClientWrapper {
     }
 
     public isManipulatingGeometry(newGeometry: QmlRect | null) {
-        if (newGeometry !== null && newGeometry === this.lastPlacement) {
+        if (newGeometry !== null && this.lastPlacement !== null && rectEquals(roundQtRect(newGeometry), this.lastPlacement)) {
             return true;
         }
         return this.manipulatingGeometry.isDoing();

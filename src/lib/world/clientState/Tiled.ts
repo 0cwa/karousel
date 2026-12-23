@@ -123,14 +123,15 @@ namespace ClientState {
                     return;
                 }
 
+                const oldGeometryRounded = roundQtRect(oldGeometry);
                 const newGeometry = roundQtRect(client.kwinClient.frameGeometry);
-                if (rectEquals(oldGeometry, newGeometry)) {
+                if (rectEquals(oldGeometryRounded, newGeometry)) {
                     // no real changes, nothing to do
                     return;
                 }
 
-                const oldCenterX = oldGeometry.x + oldGeometry.width/2;
-                const oldCenterY = oldGeometry.y + oldGeometry.height/2;
+                const oldCenterX = oldGeometryRounded.x + oldGeometryRounded.width/2;
+                const oldCenterY = oldGeometryRounded.y + oldGeometryRounded.height/2;
                 const newCenterX = newGeometry.x + newGeometry.width/2;
                 const newCenterY = newGeometry.y + newGeometry.height/2;
                 const dx = Math.round(newCenterX - oldCenterX);
@@ -143,19 +144,19 @@ namespace ClientState {
 
                 if (kwinClient.resize) {
                     world.do(() => {
-                        if (newGeometry.width !== oldGeometry.width) {
+                        if (newGeometry.width !== oldGeometryRounded.width) {
                             window.column.onUserResizeWidth(
                                 resizeStartWidth,
                                 newGeometry.width - resizeStartWidth,
-                                newGeometry.x !== oldGeometry.x,
+                                newGeometry.x !== oldGeometryRounded.x,
                                 resizeNeighbor,
                             );
                         }
-                        if (newGeometry.height !== oldGeometry.height) {
+                        if (newGeometry.height !== oldGeometryRounded.height) {
                             window.column.adjustWindowHeight(
                                 window,
-                                newGeometry.height - oldGeometry.height,
-                                newGeometry.y !== oldGeometry.y,
+                                newGeometry.height - oldGeometryRounded.height,
+                                newGeometry.y !== oldGeometryRounded.y,
                             );
                         }
                     });
